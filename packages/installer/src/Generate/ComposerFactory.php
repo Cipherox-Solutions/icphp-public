@@ -30,6 +30,7 @@ final readonly class ComposerFactory
         $options = $this->options;
         $manifest = new ComposerManifest($this->identity->packageName(), 'An Ironclad PHP project.');
         $manifest->require('php', Versions::PHP)
+            ->platformPhp(Versions::platformPhp())
             ->autoload($this->identity->namespace, 'src/')
             ->autoloadDev($this->identity->namespace . '\\Tests', 'tests/');
         $this->icphp($manifest, 'icphp/core', $this->corePath);
@@ -108,6 +109,7 @@ final readonly class ComposerFactory
         $options = $this->options;
         $manifest = new ComposerManifest($this->identity->packageName() . '-cli', 'Repo CLI: check, fix, generate, watch, make:*.');
         $manifest->require('php', Versions::PHP)
+            ->platformPhp(Versions::platformPhp())
             ->require('symfony/console', Versions::SYMFONY)
             ->require('symfony/process', Versions::SYMFONY)
             ->require('phpstan/phpstan', Versions::PHPSTAN)

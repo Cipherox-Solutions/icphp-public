@@ -67,4 +67,4 @@ Apache-2.0
 
 ---
 
-[Project site](https://github.com/Cipherox-Solutions/icphp-public) · [Our open-source projects](https://cipherox.com/open-source/) · [Support our open-source work](https://cipherox.com/support/) · Made by [Cipherox](https://cipherox.com/)
+[Project site](https://icphp.cipherox.com) · [Our open-source projects](https://cipherox.com/open-source/) · [Support our open-source work](https://cipherox.com/support/) · Made by [Cipherox](https://cipherox.com/)

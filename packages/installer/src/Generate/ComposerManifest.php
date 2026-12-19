@@ -25,6 +25,8 @@ final class ComposerManifest
     /** @var array<string, array{type: string, url: string, options?: array{symlink: bool}}> by URL */
     private array $repositories = [];
 
+    private ?string $platformPhp = null;
+
     public function __construct(private readonly string $name, private readonly string $description) {}
 
     public function require(string $package, string $constraint): self
@@ -37,6 +39,14 @@ final class ComposerManifest
     public function requireDev(string $package, string $constraint): self
     {
         $this->requireDev[$package] = $constraint;
+
+        return $this;
+    }
+
+    /** Resolve dependencies for this PHP version instead of the one running composer. */
+    public function platformPhp(string $version): self
+    {
+        $this->platformPhp = $version;
 
         return $this;
     }
@@ -105,6 +115,9 @@ final class ComposerManifest
         $config = ['optimize-autoloader' => true, 'sort-packages' => true];
         if ($this->allowPlugins !== []) {
             $config['allow-plugins'] = $this->allowPlugins;
+        }
+        if ($this->platformPhp !== null) {
+            $config['platform'] = ['php' => $this->platformPhp];
         }
         $data['config'] = $config;
         $data['minimum-stability'] = 'stable';

@@ -8,7 +8,7 @@ use Symfony\Component\Console\Application;
 
 final class InstallerApplication extends Application
 {
-    public const string VERSION = '0.1.0';
+    public const string VERSION = '0.1.1';
 
     public static function create(): self
     {

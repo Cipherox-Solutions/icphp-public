@@ -58,6 +58,22 @@ final class KitsTest extends TestCase
         }
     }
 
+    /** Composer on a newer PHP (composer:2 runs 8.6) must still resolve for the image's PHP. */
+    #[Test]
+    public function composerResolvesForTheDockerImagePhp(): void
+    {
+        [$exit] = $this->workspace->newProject(['kit' => 'full']);
+
+        self::assertSame(0, $exit);
+        if (preg_match('/^FROM dunglas\/frankenphp:1-php(\d+\.\d+) AS base$/m', $this->workspace->read('docker/app/Dockerfile'), $image) !== 1) {
+            self::fail('The Dockerfile has no frankenphp base image.');
+        }
+        foreach (['composer.json', '.cli/composer.json'] as $manifest) {
+            $platform = $this->workspace->json($manifest)->object('config')->object('platform')->string('php');
+            self::assertStringStartsWith($image[1] . '.', $platform, $manifest);
+        }
+    }
+
     #[Test]
     public function lightKitHasNoOptionalModules(): void
     {

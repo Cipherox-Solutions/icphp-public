@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Icphp\Installer\Render;
 
 use Icphp\Installer\Generate\Distribution;
+use Icphp\Installer\Generate\Versions;
 use Icphp\Installer\Project\Database;
 use Icphp\Installer\Project\Engine;
 use Icphp\Installer\Project\Jobs;
@@ -37,6 +38,7 @@ final readonly class Context
                 'package' => $identity->packageName(),
                 'icphpClient' => Distribution::clientSpec($corePath),
                 'clientTarball' => Distribution::CLIENT_TARBALL,
+                'runtimePhp' => Versions::RUNTIME_PHP,
                 'coreDirectory' => Distribution::vendorDirectory('core', $corePath),
                 'actionsDirectory' => Distribution::vendorDirectory('actions', $corePath),
                 'dbService' => $engine->value,

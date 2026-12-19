@@ -39,6 +39,31 @@ final class AddCommandTest extends TestCase
     }
 
     #[Test]
+    public function addingAModuleRestoresAMissingPlatformAndKeepsAChosenOne(): void
+    {
+        $this->workspace->newProject(['kit' => 'light']);
+        $path = $this->workspace->project() . '/composer.json';
+        $composer = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($composer);
+        self::assertIsArray($composer['config']);
+        unset($composer['config']['platform']);
+        file_put_contents($path, json_encode($composer, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
+
+        $this->workspace->add('docker');
+        $restored = $this->workspace->json('composer.json')->object('config')->object('platform')->string('php');
+        $composer = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($composer);
+        self::assertIsArray($composer['config']);
+        $composer['config']['platform'] = ['php' => '8.5.1'];
+        file_put_contents($path, json_encode($composer, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
+        [$exit] = $this->workspace->add('ui');
+
+        self::assertSame(0, $exit);
+        self::assertStringStartsWith('8.', $restored);
+        self::assertSame('8.5.1', $this->workspace->json('composer.json')->object('config')->object('platform')->string('php'));
+    }
+
+    #[Test]
     public function addingUiRewiresTheUntouchedAppAndKeepsEditedOnes(): void
     {
         $this->workspace->newProject(['kit' => 'full']);

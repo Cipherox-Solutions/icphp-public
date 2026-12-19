@@ -25,6 +25,7 @@ final class ComposerMerger
         $generatedConfig = $generated['config'] ?? [];
         if (is_array($config) && is_array($generatedConfig)) {
             $config['allow-plugins'] = $this->addMissing($config['allow-plugins'] ?? [], $generatedConfig['allow-plugins'] ?? []);
+            $config['platform'] = $this->addMissing($config['platform'] ?? [], $generatedConfig['platform'] ?? []);
             $existing['config'] = $config;
         }
         $existing['repositories'] = $this->mergeRepositories($existing['repositories'] ?? [], $generated['repositories'] ?? []);
@@ -34,8 +35,10 @@ final class ComposerMerger
                 unset($existing[$section]);
             }
         }
-        if (is_array($existing['config'] ?? null) && ($existing['config']['allow-plugins'] ?? null) === []) {
-            unset($existing['config']['allow-plugins']);
+        foreach (['allow-plugins', 'platform'] as $key) {
+            if (is_array($existing['config'] ?? null) && ($existing['config'][$key] ?? null) === []) {
+                unset($existing['config'][$key]);
+            }
         }
         if (isset($existing['require']) && is_array($existing['require'])) {
             ksort($existing['require']);

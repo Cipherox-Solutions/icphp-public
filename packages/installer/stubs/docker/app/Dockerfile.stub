@@ -7,7 +7,7 @@
 #   prod  vendor + source baked in, no dev tools
 
 # ---------------------------------------------------------------- base -------
-FROM dunglas/frankenphp:1-php8.4 AS base
+FROM dunglas/frankenphp:1-php{{runtimePhp}} AS base
 
 RUN install-php-extensions \
         intl \

@@ -4,6 +4,18 @@ All notable changes to Ironclad PHP. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-19
+
+### Fixed
+
+- Generated apps set `config.platform.php` to the PHP of their Docker image, so `composer install` resolves the same
+  packages on a newer PHP (such as the PHP 8.6 `composer:2` image) instead of failing on dev tools' PHP constraints.
+  `icphp add` restores a missing platform and keeps one you set.
+
+### Changed
+
+- The README links the project site, https://icphp.cipherox.com.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added
@@ -15,5 +27,6 @@ All notable changes to Ironclad PHP. The format follows [Keep a Changelog](https
 - `icphp/client` and `@icphp/client`: the TypeScript client generator and its runtime, with `useAction` for Vue. The npm package ships as a tarball inside `icphp/framework`.
 - `icphp new` and `icphp add`: the installer, with light, standard and full kits, Docker, databases and the Astro + Vue front end.
 
-[Unreleased]: https://github.com/Cipherox-Solutions/icphp-public/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Cipherox-Solutions/icphp-public/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Cipherox-Solutions/icphp-public/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Cipherox-Solutions/icphp-public/releases/tag/v0.1.0

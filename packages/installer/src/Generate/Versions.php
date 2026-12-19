@@ -8,6 +8,8 @@ namespace Icphp\Installer\Generate;
 final class Versions
 {
     public const string PHP = '^8.4';
+    /** The PHP minor of the generated Docker image. */
+    public const string RUNTIME_PHP = '8.4';
     public const string ICPHP = '^0.1';
     public const string SYMFONY = '^7.4 || ^8.0';
     public const string PEST = '^4.0';
@@ -34,6 +36,12 @@ final class Versions
     public const string ERGEBNIS_RULES = '^2.19';
     public const string SHIPMONK_RULES = '^4.0';
     public const string PHPSTAN_DOCTRINE = '^2.0';
+
+    /** Composer resolves for the image's PHP, not the PHP running composer (newer ones break dev tools' constraints). */
+    public static function platformPhp(): string
+    {
+        return self::RUNTIME_PHP . '.99';
+    }
 
     private function __construct() {}
 }
