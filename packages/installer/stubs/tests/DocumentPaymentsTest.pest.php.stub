@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+use {{namespace}}\Infrastructure\Billing\MongoPayments;
+use {{namespace}}\Infrastructure\Database\DocumentManagerFactory;
+use {{namespace}}\Spaces\Billing\Domain\Payments;
+use {{namespace}}\Spaces\Billing\Persistence\PaymentDocument;
+
+// Mapping checks only: building the manager does not connect, so no MongoDB server is needed here.
+it('maps the payment document', function (): void {
+    $metadata = DocumentManagerFactory::create('mongodb://localhost:27017', 'test')->getClassMetadata(PaymentDocument::class);
+
+    expect($metadata->getCollection())->toBe('payments')
+        ->and($metadata->hasField('amountCents'))->toBeTrue();
+});
+
+it('is a Payments repository', function (): void {
+    $payments = new MongoPayments(DocumentManagerFactory::create('mongodb://localhost:27017', 'test'));
+
+    expect($payments)->toBeInstanceOf(Payments::class);
+});

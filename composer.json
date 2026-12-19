@@ -1,0 +1,69 @@
+{
+    "name": "icphp/framework",
+    "description": "Ironclad PHP: a strict PHP preset and starter kit. Core rules, actions, surfaces, the TypeScript client and the installer in one package.",
+    "type": "phpstan-extension",
+    "license": "Apache-2.0",
+    "keywords": [
+        "strict",
+        "phpstan",
+        "result",
+        "actions",
+        "starter kit"
+    ],
+    "homepage": "https://github.com/Cipherox-Solutions/icphp-public",
+    "require": {
+        "cuyz/valinor": "^2.0",
+        "dragonmantank/cron-expression": "^3.4",
+        "php": ">=8.4",
+        "php-mcp/server": "~3.3.0",
+        "psr/container": "^2.0",
+        "psr/log": "^3.0",
+        "symfony/clock": "^7.4 || ^8.0",
+        "symfony/console": "^7.4 || ^8.0",
+        "symfony/event-dispatcher": "^7.4 || ^8.0",
+        "symfony/http-foundation": "^7.4 || ^8.0",
+        "symfony/messenger": "^7.4 || ^8.0",
+        "symfony/process": "^7.4 || ^8.0",
+        "symfony/redis-messenger": "^7.4 || ^8.0",
+        "symfony/routing": "^7.4 || ^8.0",
+        "symfony/scheduler": "^7.4 || ^8.0"
+    },
+    "replace": {
+        "icphp/core": "self.version",
+        "icphp/actions": "self.version",
+        "icphp/rest": "self.version",
+        "icphp/cli": "self.version",
+        "icphp/mcp": "self.version",
+        "icphp/jobs": "self.version",
+        "icphp/client": "self.version",
+        "icphp/installer": "self.version"
+    },
+    "suggest": {
+        "ext-pcntl": "Job timeouts in icphp/jobs.",
+        "ext-redis": "Redis queues for icphp/jobs."
+    },
+    "autoload": {
+        "psr-4": {
+            "Icphp\\Core\\": "packages/core/src/",
+            "Icphp\\Actions\\": "packages/actions/src/",
+            "Icphp\\Rest\\": "packages/rest/src/",
+            "Icphp\\Cli\\": "packages/cli/src/",
+            "Icphp\\Mcp\\": "packages/mcp/src/",
+            "Icphp\\Jobs\\": "packages/jobs/src/",
+            "Icphp\\Client\\": "packages/client/php/src/",
+            "Icphp\\Installer\\": "packages/installer/src/"
+        }
+    },
+    "bin": [
+        "packages/core/bin/icphp-core",
+        "packages/actions/bin/icphp-actions",
+        "packages/installer/bin/icphp"
+    ],
+    "extra": {
+        "phpstan": {
+            "includes": [
+                "packages/core/extension.neon"
+            ]
+        }
+    }
+}

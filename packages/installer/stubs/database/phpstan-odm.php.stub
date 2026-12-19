@@ -1,0 +1,10 @@
+<?php
+
+declare(strict_types=1);
+
+use {{namespace}}\Infrastructure\Database\DocumentManagerFactory;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+// PHPStan only reads the mapping; the client does not connect.
+return DocumentManagerFactory::create('mongodb://localhost:27017', 'phpstan');

@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli;
+
+use InvalidArgumentException;
+use RuntimeException;
+
+/** Writes new source files; never overwrites one. */
+final readonly class Scaffold
+{
+    public function __construct(private Project $project) {}
+
+    public function studly(string $name): string
+    {
+        $words = preg_split('/[^A-Za-z0-9]+/', $name, flags: PREG_SPLIT_NO_EMPTY);
+        if ($words === false || $words === []) {
+            throw new InvalidArgumentException('Name "' . $name . '" has no letters or digits.');
+        }
+        $studly = implode('', array_map(ucfirst(...), $words));
+        if (preg_match('/^[A-Z][A-Za-z0-9]*$/', $studly) !== 1) {
+            throw new InvalidArgumentException('Name "' . $name . '" must start with a letter.');
+        }
+
+        return $studly;
+    }
+
+    /** `CancelOrder` becomes `cancel-order`: the form a space or an action has in its attributes. */
+    public function kebab(string $studly): string
+    {
+        return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', $studly));
+    }
+
+    /** Creates `src/Spaces/<space>/<folder>/<class>.php` and returns its relative path. */
+    public function write(string $space, string $folder, string $class, string $body): string
+    {
+        $relative = 'src/Spaces/' . $space . '/' . $folder . '/' . $class . '.php';
+        $path = $this->project->path($relative);
+        if (is_file($path)) {
+            throw new RuntimeException($relative . ' already exists.');
+        }
+        $directory = dirname($path);
+        if (!is_dir($directory) && !mkdir($directory, 0o777, true) && !is_dir($directory)) {
+            throw new RuntimeException('Cannot create ' . $directory . '.');
+        }
+        if (file_put_contents($path, $body) === false) {
+            throw new RuntimeException('Cannot write ' . $relative . '.');
+        }
+
+        return $relative;
+    }
+
+    public function header(string $namespace): string
+    {
+        return "<?php\n\ndeclare(strict_types=1);\n\nnamespace " . $namespace . ";\n\n";
+    }
+}

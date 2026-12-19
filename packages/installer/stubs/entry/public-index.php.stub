@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+{{#if rest}}
+use {{namespace}}\Infrastructure\App;
+{{/if}}
+use {{namespace}}\Infrastructure\Http\Kernel;
+use Symfony\Component\HttpFoundation\Request;
+
+{{#if ui}}
+// php -S serves index.php for a folder that holds both it and index.html; give the built page its own routes.
+if (PHP_SAPI === 'cli-server') {
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    $path = is_string($path) ? rawurldecode($path) : '/';
+    $file = __DIR__ . $path;
+    if ($path !== '/index.php' && !str_contains($path, '..')) {
+        if (is_file($file)) {
+            return false;
+        }
+        if (is_file($file . '/index.html') || ($path === '/' && is_file(__DIR__ . '/index.html'))) {
+            header('Content-Type: text/html; charset=utf-8');
+            readfile(rtrim($file, '/') . '/index.html');
+
+            return true;
+        }
+    }
+}
+
+{{/if}}
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+{{#if rest}}
+$kernel = new Kernel(App::boot());
+{{#else}}
+$kernel = new Kernel();
+{{/if}}
+
+{{#if worker}}
+if (!function_exists('frankenphp_handle_request')) {
+    // Not running under FrankenPHP (php -S, tests): serve this one request.
+    $kernel->handle(Request::createFromGlobals())->send();
+
+    return;
+}
+
+// FrankenPHP worker mode: boot once, then serve many requests from this process.
+$handler = static function () use ($kernel): void {
+    $request = Request::createFromGlobals();
+    $kernel->handle($request)->send();
+};
+
+$maxRequests = (int) ($_SERVER['MAX_REQUESTS'] ?? 500);
+for ($served = 0; $served < $maxRequests; ++$served) {
+    if (!frankenphp_handle_request($handler)) {
+        break;
+    }
+    gc_collect_cycles();
+}
+{{#else}}
+$request = Request::createFromGlobals();
+$kernel->handle($request)->send();
+{{/if}}

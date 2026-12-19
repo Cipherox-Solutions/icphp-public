@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Billing;
+
+use {{namespace}}\Spaces\Billing\Domain\Money;
+use {{namespace}}\Spaces\Billing\Domain\Payment;
+use {{namespace}}\Spaces\Billing\Domain\PaymentId;
+use {{namespace}}\Spaces\Billing\Domain\Payments;
+
+/** Stand-in storage: payments 1 to 1000 exist and are worth 1000 cents per id. Replace with a real repository. */
+final readonly class FixturePayments implements Payments
+{
+    public function find(PaymentId $id): ?Payment
+    {
+        if ($id->value > 1000) {
+            return null;
+        }
+
+        return new Payment($id, new Money($id->value * 1000));
+    }
+}

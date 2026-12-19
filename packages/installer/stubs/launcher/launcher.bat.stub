@@ -1,0 +1,33 @@
+@echo off
+REM {{name}} repo CLI launcher for Windows.
+REM
+REM Prefers a local PHP (starts in milliseconds). Without one it runs the same CLI in a
+REM Composer container, so nothing but Docker is needed.
+
+setlocal
+set "ROOT=%~dp0"
+set "ROOT=%ROOT:~0,-1%"
+
+where php >nul 2>&1
+if %ERRORLEVEL%==0 (
+  if exist "%ROOT%\.cli\vendor\autoload.php" (
+    if exist "%ROOT%\vendor\autoload.php" (
+      php "%ROOT%\.cli\console" %*
+      exit /b %ERRORLEVEL%
+    )
+  )
+)
+
+docker info >nul 2>&1
+if not %ERRORLEVEL%==0 (
+  echo Docker is not running, and no local PHP with .cli\vendor and vendor was found. 1>&2
+  echo Start Docker, or run: composer install -d .cli ^&^& composer install 1>&2
+  exit /b 1
+)
+
+docker run --rm -it ^
+  -v "%ROOT%:/workspace" ^
+  -w /workspace ^
+  composer:2 sh -c "[ -f .cli/vendor/autoload.php ] || composer install -d .cli --no-interaction --quiet; [ -f vendor/autoload.php ] || composer install --no-interaction --quiet; exec php .cli/console \"$@\"" sh %*
+
+exit /b %ERRORLEVEL%

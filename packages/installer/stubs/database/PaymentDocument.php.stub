@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Persistence;
+
+use Doctrine\ODM\MongoDB\Mapping\Annotations as ODM;
+
+/** The stored shape of a payment. Properties stay private; the space talks to Payment, not to this. */
+#[ODM\Document(collection: 'payments')]
+final class PaymentDocument
+{
+    public function __construct(
+        #[ODM\Id(type: 'int', strategy: 'NONE')]
+        private int $id,
+        #[ODM\Field(type: 'int')]
+        private int $amountCents,
+    ) {}
+
+    public function id(): int
+    {
+        return $this->id;
+    }
+
+    public function amountCents(): int
+    {
+        return $this->amountCents;
+    }
+}

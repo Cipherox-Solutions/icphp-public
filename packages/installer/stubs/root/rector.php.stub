@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+use Rector\Config\RectorConfig;
+
+return RectorConfig::configure()
+{{#if tests}}
+    ->withPaths([__DIR__ . '/src', __DIR__ . '/tests'])
+{{#else}}
+    ->withPaths([__DIR__ . '/src'])
+{{/if}}
+    ->withPhpSets(php84: true)
+    ->withPreparedSets(deadCode: true, codeQuality: true, typeDeclarations: true);

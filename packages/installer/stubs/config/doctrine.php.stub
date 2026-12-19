@@ -1,0 +1,8 @@
+<?php
+
+declare(strict_types=1);
+
+/** DBAL connection parameters, read from the environment (see compose.yaml). */
+return [
+    'url' => getenv('DATABASE_URL') ?: '{{dbDevUrl}}',
+];

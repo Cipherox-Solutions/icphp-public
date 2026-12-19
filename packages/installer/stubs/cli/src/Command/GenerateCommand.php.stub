@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli\Command;
+
+use RepoCli\CoreBridge;
+use RepoCli\Project;
+{{#if ui}}
+use RepoCli\Tool;
+{{/if}}
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/** Generates the types core derives from names (Result, List, Map ...) once. */
+#[AsCommand(name: 'generate', description: 'Generate the types derived from names')]
+final class GenerateCommand extends Command
+{
+    private readonly CoreBridge $core;
+{{#if ui}}
+
+    private readonly Project $project;
+{{/if}}
+
+    public function __construct(Project $project)
+    {
+        parent::__construct();
+        $this->core = new CoreBridge($project);
+{{#if ui}}
+        $this->project = $project;
+{{/if}}
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+{{#if ui}}
+        $status = $this->core->tool('generate', 'generate')->run($output->write(...));
+        $client = new Tool('client', ['bin/console', 'client:generate', 'frontend/src/client.ts'], $this->project->root);
+
+        return $status === Command::SUCCESS ? $client->run($output->write(...)) : $status;
+{{#else}}
+        return $this->core->tool('generate', 'generate')->run($output->write(...));
+{{/if}}
+    }
+}

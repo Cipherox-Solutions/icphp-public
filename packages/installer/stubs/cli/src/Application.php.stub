@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli;
+
+use RepoCli\Command\CheckCommand;
+use RepoCli\Command\FixCommand;
+use RepoCli\Command\GenerateCommand;
+use RepoCli\Command\MakeCommandCommand;
+use RepoCli\Command\MakeDtoCommand;
+use RepoCli\Command\WatchCommand;
+{{#if tests}}
+use RepoCli\Command\TestCommand;
+{{/if}}
+{{#if actions}}
+use RepoCli\Command\MakeActionCommand;
+{{/if}}
+use Symfony\Component\Console\Application as ConsoleApplication;
+
+/** The repo CLI: everything you run against this codebase, not the app's own runtime commands. */
+final class Application extends ConsoleApplication
+{
+    public static function create(string $root): self
+    {
+        $project = new Project($root);
+        $application = new self('{{name}}', '0.1.0');
+        $application->addCommand(new CheckCommand($project));
+        $application->addCommand(new FixCommand($project));
+        $application->addCommand(new GenerateCommand($project));
+        $application->addCommand(new WatchCommand($project));
+        $application->addCommand(new MakeDtoCommand($project));
+        $application->addCommand(new MakeCommandCommand($project));
+{{#if tests}}
+        $application->addCommand(new TestCommand($project));
+{{/if}}
+{{#if actions}}
+        $application->addCommand(new MakeActionCommand($project));
+{{/if}}
+
+        return $application;
+    }
+}

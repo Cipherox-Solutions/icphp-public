@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Dto;
+
+final readonly class RefundRequest
+{
+    public function __construct(
+        public int $paymentId,
+        public int $amountCents,
+    ) {}
+}

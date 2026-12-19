@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli\Command;
+
+use RepoCli\Project;
+use RepoCli\Tool;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+#[AsCommand(name: 'test', description: 'Run the test suite')]
+final class TestCommand extends Command
+{
+{{#if pest}}
+    private const string BINARY = 'pest';
+{{#else}}
+    private const string BINARY = 'phpunit';
+{{/if}}
+
+    public function __construct(private readonly Project $project)
+    {
+        parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->ignoreValidationErrors();
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $arguments = array_slice($_SERVER['argv'] ?? [], 2);
+        $tool = new Tool('tests', [$this->project->path('vendor/bin/' . self::BINARY), ...$arguments], $this->project->root);
+
+        return $tool->run($output->write(...));
+    }
+}

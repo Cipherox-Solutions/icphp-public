@@ -1,0 +1,62 @@
+{
+    "name": "icphp/jobs",
+    "description": "Ironclad PHP jobs surface: every exposed action as a background job on Symfony Messenger.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": ["strict", "actions", "jobs", "queue", "messenger"],
+    "require": {
+        "php": ">=8.4",
+        "ext-pcntl": "*",
+        "ext-redis": "*",
+        "icphp/actions": "@dev",
+        "icphp/core": "@dev",
+        "dragonmantank/cron-expression": "^3.4",
+        "symfony/clock": "^7.4 || ^8.0",
+        "symfony/console": "^7.4 || ^8.0",
+        "symfony/event-dispatcher": "^7.4 || ^8.0",
+        "symfony/messenger": "^7.4 || ^8.0",
+        "symfony/redis-messenger": "^7.4 || ^8.0",
+        "symfony/scheduler": "^7.4 || ^8.0",
+        "psr/log": "^3.0"
+    },
+    "require-dev": {
+        "ergebnis/phpstan-rules": "^2.19",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^12.0 || ^13.0",
+        "shipmonk/phpstan-rules": "^4.0"
+    },
+    "repositories": [
+        {"type": "path", "url": "../core"},
+        {"type": "path", "url": "../actions"}
+    ],
+    "autoload": {
+        "psr-4": {
+            "Icphp\\Jobs\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Icphp\\Jobs\\Tests\\": "tests/",
+            "Icphp\\Actions\\Tests\\Fixture\\": "../actions/tests/Fixture/"
+        }
+    },
+    "scripts": {
+        "test": [
+            "@phpunit",
+            "@phpstan",
+            "@types"
+        ],
+        "phpunit": "phpunit",
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+        "types": "icphp-core check"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {"php": "8.4.0"},
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        }
+    }
+}

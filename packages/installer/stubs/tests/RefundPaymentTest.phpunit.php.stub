@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Tests\Billing;
+
+use {{namespace}}\Infrastructure\Billing\FixturePayments;
+use {{namespace}}\Spaces\Billing\Actions\RefundPayment;
+use {{namespace}}\Spaces\Billing\Dto\RefundRequest;
+use {{namespace}}\Spaces\Billing\Errors\RefundError;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+final class RefundPaymentTest extends TestCase
+{
+    #[Test]
+    public function refundsUpToThePaymentAmount(): void
+    {
+        $result = $this->refund(1, 400);
+
+        self::assertFalse($result->isErr());
+        self::assertSame(400, $result->value()->amountCents);
+    }
+
+    #[Test]
+    public function rejectsARefundAboveThePaymentAmount(): void
+    {
+        $result = $this->refund(1, 5000);
+
+        self::assertTrue($result->isErr());
+        self::assertSame(RefundError::ExceedsPayment, $result->error());
+    }
+
+    #[Test]
+    public function rejectsANonPositiveAmount(): void
+    {
+        $result = $this->refund(1, 0);
+
+        self::assertTrue($result->isErr());
+        self::assertSame(RefundError::InvalidAmount, $result->error());
+    }
+
+    private function refund(int $paymentId, int $amountCents): \{{namespace}}\Spaces\Billing\Actions\RefundResult
+    {
+        return (new RefundPayment(new FixturePayments()))(new RefundRequest($paymentId, $amountCents));
+    }
+}

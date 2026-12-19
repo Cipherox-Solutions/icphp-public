@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Database;
+
+use Doctrine\ODM\MongoDB\Configuration;
+use Doctrine\ODM\MongoDB\DocumentManager;
+use Doctrine\ODM\MongoDB\Mapping\Driver\AttributeDriver;
+use Icphp\Core\Attribute\Throws;
+use MongoDB\Client;
+use MongoDB\Driver\Exception\RuntimeException;
+
+final readonly class DocumentManagerFactory
+{
+    #[Throws(RuntimeException::class)]
+    public static function create(string $url, string $database): DocumentManager
+    {
+        $cache = dirname(__DIR__, 3) . '/var/odm';
+
+        $config = new Configuration();
+        $config->setProxyDir($cache . '/proxies');
+        $config->setProxyNamespace('{{namespace}}\\Proxies');
+        $config->setHydratorDir($cache . '/hydrators');
+        $config->setHydratorNamespace('{{namespace}}\\Hydrators');
+        $config->setMetadataDriverImpl(new AttributeDriver([dirname(__DIR__, 2) . '/Spaces']));
+        $config->setDefaultDB($database);
+
+        // The client connects on the first query, so building the manager needs no server.
+        return DocumentManager::create(new Client($url), $config);
+    }
+}

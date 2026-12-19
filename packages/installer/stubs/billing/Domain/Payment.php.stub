@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Domain;
+
+final readonly class Payment
+{
+    public function __construct(
+        public PaymentId $id,
+        public Money $amount,
+    ) {}
+}

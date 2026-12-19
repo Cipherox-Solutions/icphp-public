@@ -1,0 +1,11 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Domain;
+
+/** The space's view of stored payments; Infrastructure implements it. */
+interface Payments
+{
+    public function find(PaymentId $id): ?Payment;
+}

@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli\Command;
+
+use RepoCli\Project;
+use RepoCli\Scaffold;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+
+#[AsCommand(name: 'make:dto', description: 'Create a DTO in a space')]
+final class MakeDtoCommand extends Command
+{
+    private readonly Scaffold $scaffold;
+
+    public function __construct(private readonly Project $project)
+    {
+        parent::__construct();
+        $this->scaffold = new Scaffold($project);
+    }
+
+    protected function configure(): void
+    {
+        $this->addArgument('name', InputArgument::REQUIRED, 'DTO class name')
+            ->addOption('space', 's', InputOption::VALUE_REQUIRED, 'Space that owns it', 'Billing');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $space = $this->scaffold->studly(self::text($input->getOption('space')));
+        $class = $this->scaffold->studly(self::text($input->getArgument('name')));
+        $body = $this->scaffold->header($this->project->spaceNamespace($space) . '\\Dto')
+            . "final readonly class {$class}\n{\n    public function __construct(\n        public string \$id,\n    ) {}\n}\n";
+
+        $output->writeln('<info>Created ' . $this->scaffold->write($space, 'Dto', $class, $body) . '</info>');
+
+        return Command::SUCCESS;
+    }
+
+    private static function text(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
+    }
+}

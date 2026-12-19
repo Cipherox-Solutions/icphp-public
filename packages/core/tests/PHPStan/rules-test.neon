@@ -1,0 +1,11 @@
+includes:
+    - ../../extension.neon
+
+parameters:
+    icphp:
+        checkedExceptions: true
+        dtoNamespaceSegments: [Dto]
+    exceptions:
+        implicitThrows: false
+        checkedExceptionClasses:
+            - Icphp\Core\IcphpException

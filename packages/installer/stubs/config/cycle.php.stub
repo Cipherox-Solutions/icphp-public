@@ -1,0 +1,9 @@
+<?php
+
+declare(strict_types=1);
+
+/** Cycle database settings, read from the environment (see compose.yaml). */
+return [
+    'url' => getenv('DATABASE_URL') ?: '{{dbDevUrl}}',
+    'migrations' => __DIR__ . '/../migrations',
+];

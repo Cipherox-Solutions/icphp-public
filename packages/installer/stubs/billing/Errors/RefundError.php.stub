@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Errors;
+
+{{#if actions}}
+use Icphp\Actions\Attribute\Status;
+
+{{/if}}
+enum RefundError: string
+{
+    case InvalidAmount = 'invalid_amount';
+{{#if actions}}
+    #[Status(404)]
+{{/if}}
+    case UnknownPayment = 'unknown_payment';
+{{#if actions}}
+    #[Status(409)]
+{{/if}}
+    case ExceedsPayment = 'exceeds_payment';
+}

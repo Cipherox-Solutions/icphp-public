@@ -1,0 +1,75 @@
+#!/bin/bash
+# One image, many roles. The first argument selects which.
+set -euo pipefail
+
+ROLE="${1:-web}"
+
+log() { printf '\033[0;36m[entrypoint]\033[0m %s\n' "$*"; }
+
+wait_for() {
+    local name="$1" host="$2" port="$3" tries=60
+    log "waiting for ${name} at ${host}:${port}"
+    until (echo >"/dev/tcp/${host}/${port}") 2>/dev/null; do
+        tries=$((tries - 1))
+        if [ "$tries" -le 0 ]; then
+            log "ERROR: ${name} unreachable at ${host}:${port} after 60s"
+            exit 1
+        fi
+        sleep 1
+    done
+}
+
+{{#if postgres}}
+wait_for postgres "${DB_HOST:-postgres}" "${DB_PORT:-5432}"
+{{/if}}
+{{#if mysql || mariadb}}
+wait_for {{dbService}} "${DB_HOST:-{{dbService}}}" "${DB_PORT:-3306}"
+{{/if}}
+{{#if document}}
+wait_for mongo "${MONGO_HOST:-mongo}" "${MONGO_PORT:-27017}"
+{{/if}}
+{{#if redis}}
+wait_for redis "${REDIS_HOST:-redis}" "${REDIS_PORT:-6379}"
+{{/if}}
+
+# In development the source tree is bind-mounted, so vendor/ may be empty on a fresh clone.
+if [ "${APP_ENV:-production}" = "local" ] && [ ! -f vendor/autoload.php ]; then
+    log "vendor/ missing: running composer install"
+    composer install --no-interaction --prefer-dist
+fi
+
+# Migrations are NOT run here: one entrypoint runs per container, so N containers would race.
+# Run them once per deploy as a one-off task: `docker compose run --rm app console migrations:migrate`.
+
+case "$ROLE" in
+    web)
+        log "role=web: FrankenPHP on :8000"
+        exec frankenphp run --config /etc/frankenphp/Caddyfile
+        ;;
+{{#if jobs}}
+
+    worker)
+        # `entrypoint worker reports emails` consumes those queues; no names means `default`.
+        shift
+        log "role=worker: jobs:work ${*:-default}"
+        exec php bin/console jobs:work "${@:-default}"
+        ;;
+
+    scheduler)
+        log "role=scheduler: must be exactly one replica"
+        exec php bin/console jobs:work schedule
+        ;;
+{{/if}}
+{{#if appCli}}
+
+    console)
+        shift
+        exec php bin/console "$@"
+        ;;
+{{/if}}
+
+    *)
+        # Anything else runs verbatim, so `docker compose run app bash` works.
+        exec "$@"
+        ;;
+esac

@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Tests\Billing;
+
+use {{namespace}}\Infrastructure\Billing\MongoPayments;
+use {{namespace}}\Infrastructure\Database\DocumentManagerFactory;
+use {{namespace}}\Spaces\Billing\Persistence\PaymentDocument;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/** Mapping checks only: building the manager does not connect, so no MongoDB server is needed here. */
+final class DocumentPaymentsTest extends TestCase
+{
+    #[Test]
+    public function mapsThePaymentDocument(): void
+    {
+        $metadata = DocumentManagerFactory::create('mongodb://localhost:27017', 'test')->getClassMetadata(PaymentDocument::class);
+
+        self::assertSame('payments', $metadata->getCollection());
+        self::assertTrue($metadata->hasField('amountCents'));
+    }
+
+    #[Test]
+    public function buildsTheRepository(): void
+    {
+        $payments = new MongoPayments(DocumentManagerFactory::create('mongodb://localhost:27017', 'test'));
+
+        self::assertSame(MongoPayments::class, $payments::class);
+    }
+}

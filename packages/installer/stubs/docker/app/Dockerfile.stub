@@ -1,0 +1,112 @@
+# One image, many roles: web(plus worker and scheduler when jobs are on) all deploy from the same digest, so they can
+# never run different code. The role is the first argument of the entrypoint.
+#
+#   base  FrankenPHP + extensions + Composer
+#   vendor  production dependencies in their own layer
+#   dev   source arrives by bind mount (compose.override.yaml)
+#   prod  vendor + source baked in, no dev tools
+
+# ---------------------------------------------------------------- base -------
+FROM dunglas/frankenphp:1-php8.4 AS base
+
+RUN install-php-extensions \
+        intl \
+        zip \
+        opcache \
+{{#if jobs}}
+        redis \
+{{/if}}
+{{#if postgres}}
+        pdo_pgsql \
+{{/if}}
+{{#if mysql || mariadb}}
+        pdo_mysql \
+{{/if}}
+{{#if document}}
+        mongodb \
+{{/if}}
+        pcntl \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends git unzip curl procps \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+# Unprivileged: bind to :8000 instead of :80.
+ENV SERVER_NAME=":8000"
+
+WORKDIR /app
+
+RUN groupadd --gid 1000 app \
+    && useradd --uid 1000 --gid app --shell /bin/bash --create-home app \
+    && chown -R app:app /app /data /config
+
+COPY --chmod=755 docker/app/entrypoint.sh /usr/local/bin/entrypoint
+COPY docker/app/Caddyfile /etc/frankenphp/Caddyfile
+COPY docker/app/php.ini /usr/local/etc/php/conf.d/zz-app.ini
+
+ENTRYPOINT ["entrypoint"]
+CMD ["web"]
+
+# -------------------------------------------------------------- vendor -------
+FROM base AS vendor
+
+COPY composer.json composer.lock* ./
+RUN composer install \
+        --no-dev \
+        --no-scripts \
+        --no-autoloader \
+        --prefer-dist \
+        --no-interaction
+
+# ----------------------------------------------------------------- dev -------
+FROM base AS dev
+
+ENV APP_ENV=local \
+    PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
+
+RUN install-php-extensions xdebug
+
+USER app
+
+{{#if ui}}
+# ------------------------------------------------------------ frontend -------
+# Astro builds the pages and islands into /build/public; prod copies them next to index.php.
+FROM node:24-alpine AS frontend
+
+WORKDIR /build/frontend
+{{#if framework}}
+# @icphp/client ships as a tarball inside the composer package.
+COPY --from=vendor /app/{{clientTarball}} /build/{{clientTarball}}
+{{/if}}
+COPY frontend/package.json frontend/package-lock.json* ./
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+COPY frontend/ ./
+RUN ICPHP_PUBLIC_DIR=/build/public npm run build
+
+{{/if}}
+# ---------------------------------------------------------------- prod -------
+FROM base AS prod
+
+ENV APP_ENV=production \
+    PHP_OPCACHE_VALIDATE_TIMESTAMPS=0
+
+COPY --from=vendor --chown=app:app /app/vendor ./vendor
+COPY --chown=app:app . .
+
+RUN composer dump-autoload --optimize --classmap-authoritative --no-dev
+{{#if ui}}
+COPY --from=frontend --chown=app:app /build/public ./public
+{{/if}}
+{{#if actions}}
+# The action list is scanned once here, so a request never walks src/.
+RUN mkdir -p var/cache \
+    && vendor/bin/icphp-actions cache src '{{namespace}}' var/cache/actions.php \
+    && chown -R app:app var
+{{/if}}
+
+USER app
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/healthz || exit 1

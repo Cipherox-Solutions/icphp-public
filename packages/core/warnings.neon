@@ -1,0 +1,9 @@
+# Advisory rules. `icphp-core warnings` runs them in a separate pass that never fails the build;
+# include this file in phpstan.neon to make them errors instead.
+services:
+    -
+        class: Icphp\Core\PHPStan\Rules\FailureReturnRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\DiscardedResultRule
+        tags: [phpstan.rules.rule]

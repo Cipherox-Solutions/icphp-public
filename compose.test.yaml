@@ -1,0 +1,109 @@
+# Full test suites on a copy of the source baked into the image (never a bind mount).
+#   docker compose -f compose.test.yaml run --rm --build core-php84
+#   docker compose -f compose.test.yaml run --rm --build actions-php85   (also cli, rest, mcp, jobs, client)
+#   docker compose -f compose.test.yaml run --rm --build e2e-php84       (starts redis first)
+#   docker compose -f compose.test.yaml run --rm --build client-test      (also ui-test)
+#   docker compose -f compose.test.yaml run --rm --build framework        (also client-pack-check)
+#   docker compose -f compose.test.yaml run --rm --build e2e-browser      (starts e2e-app first)
+#   docker compose -f compose.test.yaml down --rmi local -v
+name: icphp-test
+
+x-core: &core
+  build: &core-build
+    context: .
+    dockerfile: docker/test/Dockerfile
+    target: test
+
+x-package: &package
+  build: &package-build
+    context: .
+    dockerfile: docker/test/Dockerfile
+    target: package
+
+x-e2e: &e2e
+  environment:
+    REDIS_HOST: redis
+  depends_on:
+    redis:
+      condition: service_healthy
+
+services:
+  core-php84:
+    <<: *core
+    build: {<<: *core-build, args: {PHP_VERSION: "8.4"}}
+  core-php85:
+    <<: *core
+    build: {<<: *core-build, args: {PHP_VERSION: "8.5"}}
+  actions-php84:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.4", PACKAGE: actions}}
+  actions-php85:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.5", PACKAGE: actions}}
+  cli-php84:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.4", PACKAGE: cli}}
+  cli-php85:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.5", PACKAGE: cli}}
+  rest-php84:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.4", PACKAGE: rest}}
+  rest-php85:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.5", PACKAGE: rest}}
+  mcp-php84:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.4", PACKAGE: mcp}}
+  mcp-php85:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.5", PACKAGE: mcp}}
+  jobs-php84:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.4", PACKAGE: jobs}}
+  jobs-php85:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.5", PACKAGE: jobs}}
+  client-php84:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.4", PACKAGE: client}}
+  client-php85:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.5", PACKAGE: client}}
+  e2e-php84:
+    <<: [*package, *e2e]
+    build: {<<: *package-build, args: {PHP_VERSION: "8.4", PACKAGE: e2e}}
+  e2e-php85:
+    <<: [*package, *e2e]
+    build: {<<: *package-build, args: {PHP_VERSION: "8.5", PACKAGE: e2e}}
+
+  framework:
+    build: {<<: *core-build, target: framework, args: {PHP_VERSION: "8.4"}}
+  client-pack-check:
+    build: {<<: *package-build, target: client-pack-check}
+  client-test:
+    build: {<<: *package-build, target: client-test}
+  ui-test:
+    build: {<<: *package-build, target: ui-test}
+  e2e-app:
+    build: {<<: *package-build, target: e2e-app}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8099/"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+  e2e-browser:
+    build: {<<: *package-build, target: e2e-browser}
+    environment:
+      E2E_BASE_URL: http://e2e-app:8099
+    depends_on:
+      e2e-app:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30

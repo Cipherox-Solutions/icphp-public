@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Billing;
+
+use {{namespace}}\Spaces\Billing\Domain\Money;
+use {{namespace}}\Spaces\Billing\Domain\Payment;
+use {{namespace}}\Spaces\Billing\Domain\PaymentId;
+use {{namespace}}\Spaces\Billing\Domain\Payments;
+use {{namespace}}\Spaces\Billing\Persistence\PaymentDocument;
+use Doctrine\ODM\MongoDB\DocumentManager;
+
+final readonly class MongoPayments implements Payments
+{
+    public function __construct(private DocumentManager $documents) {}
+
+    public function find(PaymentId $id): ?Payment
+    {
+        $document = $this->documents->find(PaymentDocument::class, $id->value);
+        if (!$document instanceof PaymentDocument) {
+            return null;
+        }
+
+        return new Payment(new PaymentId($document->id()), new Money($document->amountCents()));
+    }
+}

@@ -1,0 +1,5 @@
+# Ironclad PHP actions rules for PHPStan. Installed automatically through phpstan/extension-installer.
+services:
+    -
+        class: Icphp\Actions\PHPStan\ActionAccessRule
+        tags: [phpstan.rules.rule]

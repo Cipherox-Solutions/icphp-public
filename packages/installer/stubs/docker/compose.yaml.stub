@@ -1,0 +1,192 @@
+# Every service, production-like. compose.override.yaml adds the dev mounts and is loaded
+# automatically; CI runs `docker compose -f compose.yaml` to leave it out.
+name: {{name}}
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+      target: prod
+    image: {{name}}/app:local
+    command: ["web"]
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+{{#if rest}}
+      APP_API_TOKEN: ${APP_API_TOKEN:-}
+{{/if}}
+{{#if sqlUrl}}
+      DATABASE_URL: {{dbUrl}}
+{{/if}}
+{{#if document}}
+      MONGODB_URL: mongodb://{{snake}}:${DB_PASSWORD:-secret}@mongo:27017/?authSource=admin
+      MONGODB_DB: {{snake}}
+{{/if}}
+{{#if redis}}
+      REDIS_DSN: redis://redis:6379
+{{/if}}
+{{#if sqlService || document || redis}}
+    depends_on:
+{{#if sqlService}}
+      {{dbService}}:
+        condition: service_healthy
+{{/if}}
+{{#if document}}
+      mongo:
+        condition: service_healthy
+{{/if}}
+{{#if redis}}
+      redis:
+        condition: service_healthy
+{{/if}}
+{{/if}}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+{{#if jobs}}
+
+  worker:
+    image: {{name}}/app:local
+    command: ["worker", "default"]
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+{{#if sqlUrl}}
+      DATABASE_URL: {{dbUrl}}
+{{/if}}
+{{#if document}}
+      MONGODB_URL: mongodb://{{snake}}:${DB_PASSWORD:-secret}@mongo:27017/?authSource=admin
+      MONGODB_DB: {{snake}}
+{{/if}}
+{{#if redis}}
+      REDIS_DSN: redis://redis:6379
+{{/if}}
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'jobs:work' >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  scheduler:
+    image: {{name}}/app:local
+    command: ["scheduler"]
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+{{#if sqlUrl}}
+      DATABASE_URL: {{dbUrl}}
+{{/if}}
+{{#if document}}
+      MONGODB_URL: mongodb://{{snake}}:${DB_PASSWORD:-secret}@mongo:27017/?authSource=admin
+      MONGODB_DB: {{snake}}
+{{/if}}
+{{#if redis}}
+      REDIS_DSN: redis://redis:6379
+{{/if}}
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'jobs:work' >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+{{/if}}
+{{#if redis}}
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+{{/if}}
+{{#if postgres}}
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: {{snake}}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      POSTGRES_DB: {{snake}}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U {{snake}}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+{{/if}}
+{{#if mysql}}
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_USER: {{snake}}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_DATABASE: {{snake}}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+{{/if}}
+{{#if mariadb}}
+
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_USER: {{snake}}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-secret}
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-secret}
+      MARIADB_DATABASE: {{snake}}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+{{/if}}
+{{#if document}}
+
+  mongo:
+    image: mongo:8
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: {{snake}}
+      MONGO_INITDB_ROOT_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"db.adminCommand('ping').ok\" | grep -q 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+{{/if}}
+{{#if postgres || mysql || mariadb || document}}
+
+volumes:
+{{#if postgres}}
+  postgres-data:
+{{/if}}
+{{#if mysql}}
+  mysql-data:
+{{/if}}
+{{#if mariadb}}
+  mariadb-data:
+{{/if}}
+{{#if document}}
+  mongo-data:
+{{/if}}
+{{/if}}

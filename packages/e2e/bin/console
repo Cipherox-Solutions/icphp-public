@@ -1,0 +1,19 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use App\Kernel;
+use Psr\Log\LogLevel;
+use Symfony\Component\Console\Logger\ConsoleLogger;
+use Symfony\Component\Console\Output\ConsoleOutput;
+use Symfony\Component\Console\Output\OutputInterface;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$output = new ConsoleOutput();
+$logger = new ConsoleLogger($output, [LogLevel::INFO => OutputInterface::VERBOSITY_NORMAL]);
+$caller = getenv('APP_CALLER');
+$application = Kernel::fromEnvironment()->console(Kernel::caller(is_string($caller) ? $caller : ''), $logger);
+
+exit($application->run(null, $output));

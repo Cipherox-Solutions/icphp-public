@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+use {{namespace}}\Infrastructure\Billing\FixturePayments;
+use {{namespace}}\Spaces\Billing\Actions\RefundPayment;
+use {{namespace}}\Spaces\Billing\Dto\RefundRequest;
+use {{namespace}}\Spaces\Billing\Errors\RefundError;
+
+it('refunds up to the payment amount', function (): void {
+    $result = (new RefundPayment(new FixturePayments()))(new RefundRequest(1, 400));
+
+    expect($result->isErr())->toBeFalse();
+    expect($result->value()->amountCents)->toBe(400);
+});
+
+it('rejects a refund above the payment amount', function (): void {
+    $result = (new RefundPayment(new FixturePayments()))(new RefundRequest(1, 5000));
+
+    expect($result->isErr())->toBeTrue();
+    expect($result->error())->toBe(RefundError::ExceedsPayment);
+});
+
+it('rejects a non-positive amount', function (): void {
+    $result = (new RefundPayment(new FixturePayments()))(new RefundRequest(1, 0));
+
+    expect($result->isErr())->toBeTrue();
+    expect($result->error())->toBe(RefundError::InvalidAmount);
+});

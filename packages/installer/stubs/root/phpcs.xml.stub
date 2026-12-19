@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<ruleset name="{{name}}">
+    <description>Coding standard: strict types and native types everywhere.</description>
+
+    <file>src</file>
+{{#if tests}}
+    <file>tests</file>
+{{/if}}
+
+    <arg name="colors"/>
+    <arg value="sp"/>
+
+    <rule ref="SlevomatCodingStandard.TypeHints.DeclareStrictTypes">
+        <properties>
+            <property name="spacesCountAroundEqualsSign" value="0"/>
+        </properties>
+    </rule>
+    <rule ref="SlevomatCodingStandard.TypeHints.ParameterTypeHint"/>
+    <rule ref="SlevomatCodingStandard.TypeHints.ReturnTypeHint"/>
+    <rule ref="SlevomatCodingStandard.TypeHints.PropertyTypeHint"/>
+</ruleset>

@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Actions;
+
+use {{namespace}}\Spaces\Billing\Domain\Money;
+use {{namespace}}\Spaces\Billing\Domain\Payment;
+use {{namespace}}\Spaces\Billing\Domain\PaymentId;
+use {{namespace}}\Spaces\Billing\Domain\Payments;
+use {{namespace}}\Spaces\Billing\Dto\Refund;
+use {{namespace}}\Spaces\Billing\Dto\RefundRequest;
+use {{namespace}}\Spaces\Billing\Errors\RefundError;
+{{#if actions}}
+use Icphp\Actions\All;
+use Icphp\Actions\Attribute\Action;
+use Icphp\Actions\Attribute\Expose;
+use Icphp\Actions\Attribute\Permission;
+use Icphp\Actions\Attribute\Space;
+{{/if}}
+
+/**
+ * Expected failures are values, not exceptions: the action returns a Result.
+ * `RefundResult` is generated from this name by `./{{name}} generate`.
+ */
+{{#if actions}}
+#[Action('Refund part or all of a payment.')]
+#[Space('billing')]
+#[Permission('billing.refund')]
+#[Expose(All::class)]
+{{/if}}
+final readonly class RefundPayment
+{
+    public function __construct(private Payments $payments) {}
+
+    public function __invoke(RefundRequest $request): RefundResult
+    {
+        if ($request->amountCents < 1) {
+            return RefundResult::err(RefundError::InvalidAmount);
+        }
+        $payment = $this->payments->find(new PaymentId($request->paymentId));
+        if (!$payment instanceof Payment) {
+            return RefundResult::err(RefundError::UnknownPayment);
+        }
+        $amount = new Money($request->amountCents);
+        if (!$payment->amount->covers($amount)) {
+            return RefundResult::err(RefundError::ExceedsPayment);
+        }
+
+        return RefundResult::ok(new Refund($payment->id->value, $amount->cents));
+    }
+}

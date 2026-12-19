@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+use {{namespace}}\Spaces\Billing\Domain\PaymentId;
+use {{namespace}}\Spaces\Billing\Domain\Payments;
+{{#if cycle}}
+use {{namespace}}\Infrastructure\Billing\CyclePayments;
+use {{namespace}}\Infrastructure\Database\OrmFactory;
+use {{namespace}}\Spaces\Billing\Persistence\PaymentRecord;
+use Cycle\Database\Config\DatabaseConfig;
+use Cycle\Database\Config\SQLite\MemoryConnectionConfig;
+use Cycle\Database\Config\SQLiteDriverConfig;
+use Cycle\Database\DatabaseManager;
+use Cycle\ORM\EntityManager;
+{{#else}}
+use Doctrine\DBAL\DriverManager;
+{{#if doctrine}}
+use {{namespace}}\Infrastructure\Billing\DoctrinePayments;
+use {{namespace}}\Infrastructure\Database\EntityManagerFactory;
+{{#else}}
+use {{namespace}}\Infrastructure\Billing\DbalPayments;
+{{/if}}
+{{/if}}
+
+function paymentsFixture(): Payments
+{
+{{#if cycle}}
+    $databases = new DatabaseManager(new DatabaseConfig([
+        'default' => 'default',
+        'databases' => ['default' => ['connection' => 'sqlite']],
+        'connections' => ['sqlite' => new SQLiteDriverConfig(connection: new MemoryConnectionConfig())],
+    ]));
+    $orm = OrmFactory::create($databases);
+    (new EntityManager($orm))->persist(new PaymentRecord(1, 4200))->run();
+
+    return new CyclePayments($orm);
+{{#else}}
+    $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+    $connection->executeStatement('CREATE TABLE payments (id INTEGER NOT NULL PRIMARY KEY, amount_cents INTEGER NOT NULL)');
+    $connection->executeStatement('INSERT INTO payments (id, amount_cents) VALUES (1, 4200)');
+
+{{#if doctrine}}
+    return new DoctrinePayments(EntityManagerFactory::create($connection));
+{{#else}}
+    return new DbalPayments($connection);
+{{/if}}
+{{/if}}
+}
+
+it('reads a stored payment', function (): void {
+    $payment = paymentsFixture()->find(new PaymentId(1));
+
+    expect($payment?->amount->cents)->toBe(4200);
+});
+
+it('returns null for a missing payment', function (): void {
+    expect(paymentsFixture()->find(new PaymentId(2)))->toBeNull();
+});

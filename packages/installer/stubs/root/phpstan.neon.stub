@@ -1,0 +1,22 @@
+includes:
+    - {{coreDirectory}}/preset.neon
+{{#if actions}}
+    - {{actionsDirectory}}/extension.neon
+{{/if}}
+{{#if doctrine || document}}
+    - vendor/phpstan/phpstan-doctrine/extension.neon
+{{/if}}
+
+parameters:
+    paths:
+        - src
+    bootstrapFiles:
+        - vendor/autoload.php
+{{#if doctrine}}
+    doctrine:
+        objectManagerLoader: config/phpstan-doctrine.php
+{{/if}}
+{{#if document && !doctrine}}
+    doctrine:
+        objectManagerLoader: config/phpstan-odm.php
+{{/if}}

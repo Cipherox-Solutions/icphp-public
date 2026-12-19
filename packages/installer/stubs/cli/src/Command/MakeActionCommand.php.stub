@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli\Command;
+
+use RepoCli\Project;
+use RepoCli\Scaffold;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/** An action is the one place a use case lives; every surface calls it. */
+#[AsCommand(name: 'make:action', description: 'Create an action and its input DTO in a space')]
+final class MakeActionCommand extends Command
+{
+    private readonly Scaffold $scaffold;
+
+    public function __construct(private readonly Project $project)
+    {
+        parent::__construct();
+        $this->scaffold = new Scaffold($project);
+    }
+
+    protected function configure(): void
+    {
+        $this->addArgument('name', InputArgument::REQUIRED, 'Action class name, e.g. CancelOrder')
+            ->addOption('space', 's', InputOption::VALUE_REQUIRED, 'Space that owns it', 'Billing')
+            ->addOption('public', null, InputOption::VALUE_NONE, 'Anyone may call it; without this it needs the permission <space>.<action>');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $space = $this->scaffold->studly(self::text($input->getOption('space')));
+        $class = $this->scaffold->studly(self::text($input->getArgument('name')));
+        $namespace = $this->project->spaceNamespace($space);
+        $slug = $this->scaffold->kebab($space);
+        $access = $input->getOption('public') === true
+            ? "#[PublicAccess]\n"
+            : "#[Permission('{$slug}.{$this->scaffold->kebab($class)}')]\n";
+        $accessImport = $input->getOption('public') === true ? 'PublicAccess' : 'Permission';
+
+        $request = $this->scaffold->header($namespace . '\\Dto')
+            . "final readonly class {$class}Request\n{\n    public function __construct(public string \$id) {}\n}\n";
+        $action = $this->scaffold->header($namespace . '\\Actions')
+            . "use {$namespace}\\Dto\\{$class}Request;\n"
+            . "use Icphp\\Actions\\All;\nuse Icphp\\Actions\\Attribute\\Action;\nuse Icphp\\Actions\\Attribute\\Expose;\n"
+            . "use Icphp\\Actions\\Attribute\\{$accessImport};\nuse Icphp\\Actions\\Attribute\\Space;\n\n"
+            . "#[Action]\n#[Space('{$slug}')]\n{$access}#[Expose(All::class)]\n"
+            . "final readonly class {$class}\n{\n    public function __invoke({$class}Request \$request): void\n    {\n        assert(\$request->id !== '');\n    }\n}\n";
+
+        $output->writeln('<info>Created ' . $this->scaffold->write($space, 'Dto', $class . 'Request', $request) . '</info>');
+        $output->writeln('<info>Created ' . $this->scaffold->write($space, 'Actions', $class, $action) . '</info>');
+
+        return Command::SUCCESS;
+    }
+
+    private static function text(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
+    }
+}

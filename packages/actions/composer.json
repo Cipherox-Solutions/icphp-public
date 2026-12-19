@@ -1,0 +1,60 @@
+{
+    "name": "icphp/actions",
+    "description": "Ironclad PHP actions: one typed function exposed on many surfaces, with permissions, validation and effects.",
+    "type": "phpstan-extension",
+    "license": "Apache-2.0",
+    "keywords": ["strict", "actions", "permissions", "valinor"],
+    "require": {
+        "php": ">=8.4",
+        "cuyz/valinor": "^2.0",
+        "icphp/core": "@dev",
+        "psr/container": "^2.0"
+    },
+    "require-dev": {
+        "ergebnis/phpstan-rules": "^2.19",
+        "nikic/php-parser": "^5.4",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^12.0 || ^13.0",
+        "rector/rector": "^2.0",
+        "shipmonk/phpstan-rules": "^4.0"
+    },
+    "repositories": [
+        {"type": "path", "url": "../core"}
+    ],
+    "autoload": {
+        "psr-4": {
+            "Icphp\\Actions\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Icphp\\Actions\\Tests\\": "tests/"
+        },
+        "classmap": ["tests/PHPStan/Fixtures/"]
+    },
+    "bin": ["bin/icphp-actions"],
+    "scripts": {
+        "test": [
+            "@phpunit",
+            "@phpstan",
+            "@types"
+        ],
+        "phpunit": "phpunit",
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+        "types": "icphp-core check"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {"php": "8.4.0"},
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        }
+    },
+    "extra": {
+        "phpstan": {
+            "includes": ["extension.neon"]
+        }
+    }
+}

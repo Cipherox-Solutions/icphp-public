@@ -1,0 +1,13 @@
+; Production defaults. Override per environment with PHP_INI_SCAN_DIR or env.
+memory_limit = 256M
+expose_php = Off
+display_errors = Off
+log_errors = On
+error_reporting = E_ALL
+zend.assertions = -1
+
+opcache.enable = 1
+opcache.validate_timestamps = ${PHP_OPCACHE_VALIDATE_TIMESTAMPS}
+opcache.max_accelerated_files = 20000
+opcache.memory_consumption = 192
+opcache.interned_strings_buffer = 16

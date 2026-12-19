@@ -1,0 +1,31 @@
+includes:
+    - extension.neon
+    - vendor/icphp/core/preset.neon
+
+parameters:
+    paths:
+        - src
+        - tests
+        - bin/icphp-actions
+    excludePaths:
+        analyseAndScan:
+            - tests/PHPStan/Fixtures/*
+    tmpDir: .phpstan-cache
+    additionalConstructors:
+        - PHPUnit\Framework\TestCase::setUp
+    exceptions:
+        # As in core: only this package's runtime failures are checked; reflection on classes already
+        # verified to exist and map lookups after has() are bugs if they fail.
+        checkedExceptionClasses:
+            - Icphp\Actions\ActionCacheError
+            - JsonException
+    ignoreErrors:
+        -
+            identifier: icphp.actionWithoutAccess
+            path: tests/Fixture/Invalid/NoAccess.php
+        -
+            identifier: missingType.generics
+            path: tests/PHPStan/*
+        -
+            identifier: icphp.missingThrows
+            path: tests/*

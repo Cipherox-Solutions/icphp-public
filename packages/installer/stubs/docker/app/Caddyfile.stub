@@ -1,0 +1,52 @@
+# FrankenPHP / Caddy. TLS is terminated upstream (proxy or load balancer), so automatic HTTPS is off.
+{
+	{$CADDY_GLOBAL_OPTIONS}
+
+	auto_https off
+
+{{#if worker}}
+	frankenphp {
+		num_threads {$FRANKENPHP_THREADS:8}
+		worker {
+			file /app/public/index.php
+			num {$FRANKENPHP_WORKERS:2}
+		}
+	}
+{{#else}}
+	frankenphp
+{{/if}}
+
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers X-Forwarded-For X-Real-IP
+	}
+
+	log {
+		format json
+	}
+}
+
+:8000 {
+	root * /app/public
+	encode zstd gzip
+{{#if worker}}
+	# The worker script handles every request; no per-file PHP.
+{{#if ui}}
+	php_server {
+		try_files {path} {path}/index.html index.php
+	}
+{{#else}}
+	php_server {
+		try_files {path} index.php
+	}
+{{/if}}
+{{#else}}
+{{#if ui}}
+	php_server {
+		try_files {path} {path}/index.html {path}/index.php index.php
+	}
+{{#else}}
+	php_server
+{{/if}}
+{{/if}}
+}

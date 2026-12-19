@@ -1,0 +1,19 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Icphp\Installer\Console\InstallerApplication;
+
+// Composer's bin proxy names the autoloader; the fallbacks cover running the file directly.
+$composerAutoload = $GLOBALS['_composer_autoload_path'] ?? null;
+$autoloads = is_string($composerAutoload) ? [$composerAutoload] : [__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'];
+foreach ($autoloads as $autoload) {
+    if (is_file($autoload)) {
+        require $autoload;
+        exit(InstallerApplication::create()->run());
+    }
+}
+
+fwrite(STDERR, "Run `composer install` in the installer package first.\n");
+exit(1);

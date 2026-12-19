@@ -1,0 +1,13 @@
+**/vendor
+**/.phpunit.cache
+**/.phpstan-cache
+.git
+.local
+**/var
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+packages/e2e/public/*
+!packages/e2e/public/index.php
+packages/public

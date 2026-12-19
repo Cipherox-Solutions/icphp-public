@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Persistence;
+
+use Cycle\Annotated\Annotation\Column;
+use Cycle\Annotated\Annotation\Entity;
+
+/** The stored shape of a payment. Properties stay private; the space talks to Payment, not to this. */
+#[Entity(table: 'payments')]
+final readonly class PaymentRecord
+{
+    public function __construct(
+        #[Column(type: 'primary')]
+        private int $id,
+        #[Column(type: 'integer', name: 'amount_cents')]
+        private int $amountCents,
+    ) {}
+
+    public function id(): int
+    {
+        return $this->id;
+    }
+
+    public function amountCents(): int
+    {
+        return $this->amountCents;
+    }
+}

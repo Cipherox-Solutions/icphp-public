@@ -1,0 +1,15 @@
+{
+  "name": "icphp-e2e-browser",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests of the icphp front end against the e2e app.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "npm run typecheck && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "^24.19.5",
+    "typescript": "~6.0.3"
+  }
+}

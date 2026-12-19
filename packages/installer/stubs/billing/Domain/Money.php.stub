@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Domain;
+
+use InvalidArgumentException;
+
+/** An amount in the smallest currency unit; never negative. */
+final readonly class Money
+{
+    public function __construct(public int $cents)
+    {
+        if ($cents < 0) {
+            throw new InvalidArgumentException('Money cannot be negative.');
+        }
+    }
+
+    public function covers(self $other): bool
+    {
+        return $this->cents >= $other->cents;
+    }
+}

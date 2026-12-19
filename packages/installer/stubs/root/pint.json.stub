@@ -1,0 +1,7 @@
+{
+    "preset": "per",
+    "rules": {
+        "declare_strict_types": true,
+        "final_class": true
+    }
+}

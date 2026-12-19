@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Database;
+
+use Cycle\Annotated\Entities;
+use Cycle\Annotated\Locator\TokenizerEntityLocator;
+use Cycle\Annotated\MergeColumns;
+use Cycle\Annotated\MergeIndexes;
+use Cycle\Database\DatabaseManager;
+use Cycle\ORM\Factory;
+use Cycle\ORM\ORM;
+use Cycle\ORM\ORMInterface;
+use Cycle\ORM\Schema;
+use Cycle\Schema\Compiler;
+use Cycle\Schema\Generator\GenerateRelations;
+use Cycle\Schema\Generator\GenerateTypecast;
+use Cycle\Schema\Generator\RenderRelations;
+use Cycle\Schema\Generator\RenderTables;
+use Cycle\Schema\Generator\ResetTables;
+use Cycle\Schema\Generator\SyncTables;
+use Cycle\Schema\Generator\ValidateEntities;
+use Cycle\Schema\Registry;
+use Spiral\Tokenizer\Config\TokenizerConfig;
+use Spiral\Tokenizer\Tokenizer;
+
+/** Builds the Cycle ORM from the attribute-mapped entities under src/Spaces. */
+final readonly class OrmFactory
+{
+    public static function create(DatabaseManager $databases): ORMInterface
+    {
+        $directory = dirname(__DIR__, 2) . '/Spaces';
+        $tokenizer = new Tokenizer(new TokenizerConfig(['directories' => [$directory]]));
+        $locator = new TokenizerEntityLocator($tokenizer->classLocator());
+
+        $schema = (new Compiler())->compile(new Registry($databases), [
+            new ResetTables(),
+            new Entities($locator),
+            new MergeColumns(),
+            new MergeIndexes(),
+            new GenerateRelations(),
+            new ValidateEntities(),
+            new RenderTables(),
+            new RenderRelations(),
+            new SyncTables(),
+            new GenerateTypecast(),
+        ]);
+
+        return new ORM(new Factory($databases), new Schema($schema));
+    }
+}

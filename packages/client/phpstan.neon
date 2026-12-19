@@ -1,0 +1,13 @@
+includes:
+    - vendor/icphp/core/preset.neon
+
+parameters:
+    paths:
+        - php/src
+        - php/tests
+    tmpDir: .phpstan-cache
+    additionalConstructors:
+        - PHPUnit\Framework\TestCase::setUp
+    exceptions:
+        checkedExceptionClasses:
+            - JsonException

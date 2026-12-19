@@ -1,0 +1,88 @@
+# {{name}}
+
+An Ironclad PHP project: strict types, explicit errors, generated collections.
+
+## Commands
+
+The repo CLI runs without booting the app: on local PHP when `vendor/` and `.cli/vendor/` exist, in Docker otherwise.
+
+```
+./{{name}} check      every rule: generated types are fresh, PHPStan max, coding standard
+./{{name}} fix        formatter and Rector
+./{{name}} generate   write every <X>List, <X>Map and <X>Result the code names
+./{{name}} watch      generate on save
+./{{name}} make:dto Invoice --space=Billing
+./{{name}} make:command Deploy
+{{#if tests}}
+./{{name}} test
+{{/if}}
+{{#if actions}}
+./{{name}} make:action RefundPayment --space=Billing
+{{/if}}
+```
+{{#if appCli}}
+
+The running app has its own commands: `php bin/console list`{{#if actions}}; every action exposed to the CLI is one, for example `php bin/console billing:refund-payment --payment-id=1 --amount-cents=500`{{/if}}.
+{{/if}}
+{{#if actions}}
+
+## Actions and surfaces
+
+An action (`src/Spaces/<Space>/Actions`) is the one place a use case lives. `#[Expose(All::class)]` puts it on every surface:
+
+{{#if rest}}
+- HTTP: `POST /billing/refund-payment` and `GET /openapi.json`. Callers send `Authorization: Bearer $APP_API_TOKEN`; replace `App::httpCaller()` with real authentication.
+{{/if}}
+{{#if appCli}}
+- CLI: `php bin/console list`.
+{{/if}}
+{{#if mcp}}
+- MCP: `php bin/mcp` serves the actions as tools over stdio.
+{{/if}}
+{{#if jobs}}
+- Jobs: `php bin/console jobs:work default` runs a worker, `jobs:work schedule` the scheduler, `jobs:dispatch <action> --input=<json>` queues one.
+{{/if}}
+
+An action needs `#[Permission]` or `#[PublicAccess]`. Production builds cache the action list with `vendor/bin/icphp-actions cache`.
+{{/if}}
+{{#if ui}}
+
+## Front end
+
+`frontend/` is an Astro + Vue app that builds into `public/` (git-ignored) next to `index.php`. Its client for the actions is generated:
+
+```
+php bin/console client:generate frontend/src/client.ts   # after an action changes (./{{name}} generate does it too)
+cd frontend && npm install && npm run dev                # astro dev on :4321, /rest proxied to the PHP app
+cd frontend && npm test                                  # types, lint, build
+```
+
+Browser calls under `/rest` need the `XSRF-TOKEN` cookie echoed in `X-CSRF-Token` (the app sets the cookie); bearer calls skip it. Browsers are anonymous until you give `App::httpCaller()` a login.
+
+{{#if framework}}
+`@icphp/client` installs from the tarball inside `vendor/icphp/framework`, so run `composer install` before `npm install`. Commit `package-lock.json`.
+{{#else}}
+`@icphp/client` links the monorepo folder with a `file:` path in `frontend/package.json`. Commit `package-lock.json`.
+{{/if}}
+{{/if}}
+{{#if docker}}
+
+## Docker
+
+```
+docker compose up                           # dev: source mounted, vendor in a named volume
+docker compose -f compose.yaml up --build   # production-like, without the dev override
+```
+
+One image (`docker/app`) runs every role, chosen by the first argument of its entrypoint.
+{{/if}}
+
+## Layout
+
+```
+src/Spaces/           business logic, one folder per space (Billing is the example)
+src/Surfaces/         how the outside world reaches the actions; translates only
+src/Infrastructure/   PHP adapters
+.cli/                 repo CLI (own composer.json)
+infra/                infrastructure as code and deploy scripts
+```

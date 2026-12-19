@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure;
+
+use {{namespace}}\Infrastructure\Billing\FixturePayments;
+{{#if jobsDatabase}}
+use {{namespace}}\Infrastructure\Jobs\DoctrineQueues;
+{{/if}}
+use {{namespace}}\Spaces\Billing\Domain\Payments;
+use Icphp\Actions\ActionCacheError;
+use Icphp\Actions\ActionRegistry;
+use Icphp\Actions\AutowireContainer;
+use Icphp\Actions\Caller;
+use Icphp\Actions\GrantedCaller;
+use Icphp\Actions\Pipeline;
+{{#if jobs}}
+use Icphp\Jobs\Jobs;
+{{#if redis}}
+use Icphp\Jobs\RedisQueues;
+{{/if}}
+{{/if}}
+{{#if mcp}}
+use Icphp\Mcp\Mcp;
+{{/if}}
+{{#if rest}}
+use Icphp\Rest\Rest;
+{{/if}}
+{{#if jobs}}
+use Psr\Log\LoggerInterface;
+{{/if}}
+
+/**
+ * Wires the actions: one registry of everything marked #[Action], one pipeline, and the surfaces this
+ * project turned on. Surfaces only translate; permissions, validation and errors live in the pipeline.
+ */
+final readonly class App
+{
+    public function __construct(public ActionRegistry $registry, public Pipeline $pipeline) {}
+
+    public static function boot(): self
+    {
+        // Production reads the action list from a file written at build time (icphp-actions cache).
+        $cache = getenv('APP_ENV') === 'production' ? dirname(__DIR__, 2) . '/var/cache/actions.php' : null;
+        try {
+            $registry = ActionRegistry::discover(dirname(__DIR__), '{{namespace}}', $cache);
+        } catch (ActionCacheError $error) {
+            throw new \LogicException($error->getMessage(), 0, $error);
+        }
+        $container = new AutowireContainer()->with(Payments::class, new FixturePayments());
+
+        return new self($registry, new Pipeline($container));
+    }
+
+    /** Whoever runs the console or the MCP server on this machine may do everything. */
+    public function operator(): Caller
+    {
+        return GrantedCaller::of('console', '*');
+    }
+{{#if rest}}
+
+    /** `Authorization: Bearer <APP_API_TOKEN>` is the one API caller; replace this with your real authentication. */
+    public function httpCaller(?string $authorization): Caller
+    {
+        $token = getenv('APP_API_TOKEN');
+        if ($token === false || $token === '' || $authorization === null) {
+            return GrantedCaller::anonymous();
+        }
+
+        return hash_equals('Bearer ' . $token, $authorization) ? GrantedCaller::of('api', '*') : GrantedCaller::anonymous();
+    }
+
+    public function rest(): Rest
+    {
+        {{#if ui}}
+        // The built pages sit at the root; the front end calls the actions under /rest.
+        return new Rest($this->registry, $this->pipeline, '/rest');
+{{#else}}
+        return new Rest($this->registry, $this->pipeline);
+{{/if}}
+    }
+{{/if}}
+{{#if mcp}}
+
+    public function mcp(): Mcp
+    {
+        return new Mcp($this->registry, $this->pipeline, $this->operator(), '{{name}}', '0.1.0');
+    }
+{{/if}}
+{{#if jobs}}
+
+    public function jobs(LoggerInterface $logger): Jobs
+    {
+{{#if redis}}
+        $dsn = getenv('REDIS_DSN');
+
+        return new Jobs($this->registry, $this->pipeline, new RedisQueues($dsn === false || $dsn === '' ? 'redis://redis:6379' : $dsn), $logger);
+{{/if}}
+{{#if jobsDatabase}}
+        $url = getenv('DATABASE_URL');
+        if ($url === false || $url === '') {
+            throw new \InvalidArgumentException('DATABASE_URL is not set.');
+        }
+
+        return new Jobs($this->registry, $this->pipeline, new DoctrineQueues($url), $logger);
+{{/if}}
+    }
+{{/if}}
+}

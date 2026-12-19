@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Billing;
+
+use {{namespace}}\Spaces\Billing\Domain\Money;
+use {{namespace}}\Spaces\Billing\Domain\Payment;
+use {{namespace}}\Spaces\Billing\Domain\PaymentId;
+use {{namespace}}\Spaces\Billing\Domain\Payments;
+use CuyZ\Valinor\Mapper\MappingError;
+use CuyZ\Valinor\Mapper\TreeMapper;
+use CuyZ\Valinor\MapperBuilder;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception as DbalException;
+use Icphp\Core\Attribute\Throws;
+
+/** SQL only: a row becomes a typed PaymentRow at this edge and is never passed on as an array. */
+final readonly class DbalPayments implements Payments
+{
+    private TreeMapper $mapper;
+
+    public function __construct(private Connection $connection)
+    {
+        $this->mapper = (new MapperBuilder())->allowSuperfluousKeys()->allowScalarValueCasting()->mapper();
+    }
+
+    #[Throws(DbalException::class, MappingError::class)]
+    public function find(PaymentId $id): ?Payment
+    {
+        $row = $this->connection->fetchAssociative('SELECT id, amount_cents AS "amountCents" FROM payments WHERE id = ?', [$id->value]);
+        if ($row === false) {
+            return null;
+        }
+        $payment = $this->mapper->map(PaymentRow::class, $row);
+
+        return new Payment(new PaymentId($payment->id), new Money($payment->amountCents));
+    }
+}

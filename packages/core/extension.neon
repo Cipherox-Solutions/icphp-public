@@ -1,0 +1,63 @@
+# Ironclad PHP rules for PHPStan. Installed automatically through phpstan/extension-installer.
+parameters:
+    icphp:
+        dtoNamespaceSegments: [Dto]
+        spacesSegment: Spaces
+        surfacesSegment: Surfaces
+        checkedExceptions: false
+
+parametersSchema:
+    icphp: structure([
+        dtoNamespaceSegments: listOf(string())
+        spacesSegment: string()
+        surfacesSegment: string()
+        checkedExceptions: bool()
+    ])
+
+conditionalTags:
+    Icphp\Core\PHPStan\Throws\MissingMethodThrowsRule:
+        phpstan.rules.rule: %icphp.checkedExceptions%
+    Icphp\Core\PHPStan\Throws\MissingFunctionThrowsRule:
+        phpstan.rules.rule: %icphp.checkedExceptions%
+
+services:
+    - Icphp\Core\PHPStan\GeneratedFiles
+
+    -
+        class: Icphp\Core\PHPStan\Rules\NoArrayInPublicApiRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\NoArrayPublicPropertyRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\NoArrayInPublicFunctionRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\NoTypeDocblockRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\ClassFinalityRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\DtoFinalReadonlyRule
+        arguments:
+            dtoSegments: Icphp\Core\StringList::fromIterable(%icphp.dtoNamespaceSegments%)
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\SpacesSurfacesRule
+        arguments:
+            spacesSegment: %icphp.spacesSegment%
+            surfacesSegment: %icphp.surfacesSegment%
+        tags: [phpstan.rules.rule]
+
+    -
+        class: Icphp\Core\PHPStan\Throws\MethodThrowTypeExtension
+        tags: [phpstan.dynamicMethodThrowTypeExtension]
+    -
+        class: Icphp\Core\PHPStan\Throws\StaticMethodThrowTypeExtension
+        tags: [phpstan.dynamicStaticMethodThrowTypeExtension]
+    -
+        class: Icphp\Core\PHPStan\Throws\FunctionThrowTypeExtension
+        tags: [phpstan.dynamicFunctionThrowTypeExtension]
+    - Icphp\Core\PHPStan\Throws\MissingMethodThrowsRule
+    - Icphp\Core\PHPStan\Throws\MissingFunctionThrowsRule

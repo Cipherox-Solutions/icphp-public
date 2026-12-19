@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Http;
+
+{{#if rest}}
+use {{namespace}}\Infrastructure\App;
+{{/if}}
+{{#if ui}}
+use Random\RandomException;
+use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
+{{/if}}
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+{{#if rest}}
+use Symfony\Component\HttpFoundation\Response;
+{{/if}}
+use Symfony\Component\HttpKernel\HttpKernelInterface;
+
+{{#if rest}}
+/** The app's HTTP entry: `/healthz` for the container health check, `/openapi.json`, then the actions exposed to REST. */
+final readonly class Kernel implements HttpKernelInterface
+{
+    public function __construct(private App $app) {}
+
+    public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = true): Response
+    {
+        if ($request->getPathInfo() === '/healthz') {
+            return new JsonResponse(['status' => 'ok']);
+        }
+{{#if ui}}
+        if ($request->getPathInfo() === '/rest/csrf') {
+            return $this->withCsrfCookie($request, new Response(null, 204));
+        }
+{{/if}}
+        $rest = $this->app->rest();
+        if ($request->getPathInfo() === '/openapi.json') {
+            return new Response($rest->openApi('{{name}}', '0.1.0')->toJson(), 200, ['Content-Type' => 'application/json']);
+        }
+
+{{#if ui}}
+        $authorization = $request->headers->get('Authorization');
+        // A browser sends its cookies on its own, so it must prove the call is meant: the XSRF-TOKEN cookie equals the X-CSRF-Token header.
+        if ($authorization === null && !$request->isMethodSafe() && !$this->csrfMatches($request)) {
+            return $this->withCsrfCookie($request, new JsonResponse([
+                'ok' => false,
+                'status' => 403,
+                'error' => ['code' => 'forbidden', 'details' => 'The CSRF token is missing or wrong; reload the page.'],
+                'effects' => [],
+            ], 403));
+        }
+
+        return $this->withCsrfCookie($request, $rest->handle($request, $this->app->httpCaller($authorization)));
+    }
+
+    private function csrfMatches(Request $request): bool
+    {
+        $cookie = $this->csrfCookie($request);
+        $header = $request->headers->get('X-CSRF-Token');
+
+        return $cookie !== '' && $header !== null && hash_equals($cookie, $header);
+    }
+
+    private function csrfCookie(Request $request): string
+    {
+        try {
+            return $request->cookies->getString('XSRF-TOKEN');
+        } catch (BadRequestException) {
+            return '';
+        }
+    }
+
+    /** The cookie is readable by the page script on purpose (double-submit); it carries no authority of its own. */
+    private function withCsrfCookie(Request $request, Response $response): Response
+    {
+        if ($this->csrfCookie($request) === '') {
+            $response->headers->setCookie(Cookie::create('XSRF-TOKEN', $this->newToken(), 0, '/', null, $request->isSecure(), false, false, Cookie::SAMESITE_LAX));
+        }
+
+        return $response;
+    }
+
+    private function newToken(): string
+    {
+        try {
+            return bin2hex(random_bytes(32));
+        } catch (RandomException $error) {
+            throw new \LogicException('No source of randomness for the CSRF token.', 0, $error);
+        }
+    }
+{{#else}}
+        return $rest->handle($request, $this->app->httpCaller($request->headers->get('Authorization')));
+    }
+{{/if}}
+}
+{{#else}}
+/** The app's HTTP entry. Put a router here; `/healthz` is what the container health check calls. */
+final readonly class Kernel implements HttpKernelInterface
+{
+    public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = true): JsonResponse
+    {
+        if ($request->getPathInfo() === '/healthz') {
+            return new JsonResponse(['status' => 'ok']);
+        }
+
+        return new JsonResponse(['error' => 'not_found'], 404);
+    }
+}
+{{/if}}

@@ -1,0 +1,72 @@
+{
+    "name": "icphp/client",
+    "description": "Ironclad PHP client generator: a typed TypeScript client for the actions exposed to REST, for @icphp/client.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": [
+        "strict",
+        "actions",
+        "typescript",
+        "client"
+    ],
+    "require": {
+        "php": ">=8.4",
+        "icphp/actions": "@dev",
+        "icphp/core": "@dev",
+        "icphp/rest": "@dev",
+        "symfony/console": "^7.4 || ^8.0",
+        "symfony/http-foundation": "^7.4 || ^8.0",
+        "symfony/routing": "^7.4 || ^8.0"
+    },
+    "require-dev": {
+        "ergebnis/phpstan-rules": "^2.19",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^12.0 || ^13.0",
+        "shipmonk/phpstan-rules": "^4.0"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../core"
+        },
+        {
+            "type": "path",
+            "url": "../actions"
+        },
+        {
+            "type": "path",
+            "url": "../rest"
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Icphp\\Client\\": "php/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Icphp\\Client\\Tests\\": "php/tests/"
+        }
+    },
+    "scripts": {
+        "test": [
+            "@phpunit",
+            "@phpstan",
+            "@types"
+        ],
+        "phpunit": "phpunit",
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+        "types": "icphp-core check"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.4.0"
+        },
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        }
+    }
+}

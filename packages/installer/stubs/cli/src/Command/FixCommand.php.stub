@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli\Command;
+
+use RepoCli\Project;
+use RepoCli\Tool;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/** Applies every automatic fix: rector, then code style. */
+#[AsCommand(name: 'fix', description: 'Apply automatic fixes (rector, code style)')]
+final class FixCommand extends Command
+{
+    public function __construct(private readonly Project $project)
+    {
+        parent::__construct();
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $root = $this->project->root;
+        $tools = [
+            new Tool('rector', [$this->project->cliBinary('rector'), 'process', '--no-progress-bar'], $root),
+{{#if formatter}}
+            new Tool('pint', [$this->project->cliBinary('pint')], $root),
+{{/if}}
+            // phpcbf exits 1 when it fixed something, so only 2 and above are failures.
+            new Tool('phpcbf', [$this->project->cliBinary('phpcbf'), '-q'], $root),
+        ];
+
+        foreach ($tools as $tool) {
+            $output->writeln('<info>' . $tool->label . '</info>');
+            $exit = $tool->run($output->write(...));
+            if ($exit > ($tool->label === 'phpcbf' ? 1 : 0)) {
+                $output->writeln('<error>' . $tool->label . ' failed.</error>');
+
+                return Command::FAILURE;
+            }
+        }
+
+        return Command::SUCCESS;
+    }
+}

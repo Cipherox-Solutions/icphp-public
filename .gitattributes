@@ -1,0 +1,15 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+
+# Left out of the icphp/framework download (GitHub zipball): tests, the sample app and the monorepo's own tooling.
+/.github export-ignore
+/.docs export-ignore
+/docker export-ignore
+/tools export-ignore
+/compose.test.yaml export-ignore
+/packages/e2e export-ignore
+/packages/ui export-ignore
+/packages/*/tests export-ignore
+/packages/client/test export-ignore
+/packages/client/php/tests export-ignore
+*.tgz binary

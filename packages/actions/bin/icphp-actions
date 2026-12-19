@@ -1,0 +1,46 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Icphp\Actions\ActionCacheError;
+use Icphp\Actions\ActionDiscovery;
+use Icphp\Actions\RegistryCache;
+
+// Composer's bin proxy names the autoloader; the fallbacks cover running the file directly.
+$autoload = $GLOBALS['_composer_autoload_path'] ?? null;
+$autoloaders = is_string($autoload) ? [$autoload] : [__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'];
+$loaded = false;
+foreach ($autoloaders as $autoloader) {
+    if (is_file($autoloader)) {
+        require $autoloader;
+        $loaded = true;
+        break;
+    }
+}
+if (!$loaded) {
+    fwrite(STDERR, "icphp-actions: run composer install first.\n");
+    exit(1);
+}
+
+$argv = $_SERVER['argv'] ?? [];
+$arguments = is_array($argv) ? array_values(array_slice($argv, 1)) : [];
+if (count($arguments) !== 4 || $arguments[0] !== 'cache') {
+    fwrite(STDERR, "Usage: icphp-actions cache <directory> <namespace> <cache-file>\n");
+    fwrite(STDERR, "Scans <directory> (PSR-4 root of <namespace>) for #[Action] classes and writes the list to <cache-file>.\n");
+    exit(1);
+}
+[, $directory, $namespace, $file] = $arguments;
+if (!is_string($directory) || !is_string($namespace) || !is_string($file)) {
+    fwrite(STDERR, "icphp-actions: arguments must be strings.\n");
+    exit(1);
+}
+
+try {
+    $classes = ActionDiscovery::scan($directory, $namespace);
+    RegistryCache::write($file, $classes);
+} catch (ActionCacheError $error) {
+    fwrite(STDERR, 'icphp-actions: ' . $error->getMessage() . "\n");
+    exit(1);
+}
+fwrite(STDOUT, sprintf("Cached %d action(s) in %s.\n", count($classes), $file));

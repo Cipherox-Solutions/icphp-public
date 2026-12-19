@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Database;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\ORMSetup;
+use Symfony\Component\Cache\Adapter\FilesystemAdapter;
+
+final readonly class EntityManagerFactory
+{
+    public static function create(Connection $connection): EntityManager
+    {
+        $production = getenv('APP_ENV') === 'production';
+        // An explicit cache: left to itself, ORMSetup picks Redis whenever ext-redis is loaded and connects to 127.0.0.1.
+        $cache = $production ? new FilesystemAdapter('doctrine', 0, dirname(__DIR__, 3) . '/var/cache') : null;
+        $config = ORMSetup::createAttributeMetadataConfig([dirname(__DIR__, 2) . '/Spaces'], !$production, null, $cache);
+        // Native lazy objects (PHP 8.4): proxies are not subclasses, so entities can stay final.
+        $config->enableNativeLazyObjects(true);
+
+        return new EntityManager($connection, $config);
+    }
+}

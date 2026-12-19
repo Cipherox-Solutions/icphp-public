@@ -1,0 +1,38 @@
+includes:
+    - extension.neon
+    - preset.neon
+
+parameters:
+    paths:
+        - src
+        - tests
+        - bin/icphp-core
+
+    excludePaths:
+        analyseAndScan:
+            - tests/PHPStan/Fixtures/*
+    tmpDir: .phpstan-cache
+    additionalConstructors:
+        - PHPUnit\Framework\TestCase::setUp
+    exceptions:
+        checkedExceptionClasses:
+            - Icphp\Core\IcphpException
+    ignoreErrors:
+        # The #[Throws] declaration check reuses PHPStan's own checked-exception logic.
+        -
+            identifier: phpstanApi.method
+            message: '#MissingCheckedExceptionInThrowsCheck::check\(\)#'
+            paths:
+                - src/PHPStan/Throws/MissingMethodThrowsRule.php
+                - src/PHPStan/Throws/MissingFunctionThrowsRule.php
+        -
+            identifier: phpstanApi.classConstant
+            path: tests/PHPStan/*
+        # RuleTestCase and Rule are generic, and hand-written code states no docblock types.
+        -
+            identifier: missingType.generics
+            path: tests/PHPStan/*
+        # A test fails on any exception, so tests do not declare them.
+        -
+            identifier: icphp.missingThrows
+            path: tests/*

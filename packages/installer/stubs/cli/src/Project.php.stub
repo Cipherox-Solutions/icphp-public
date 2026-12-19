@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli;
+
+/** Where things live: the project root, its sources and the repo CLI's own vendor/. */
+final readonly class Project
+{
+    public const string NAMESPACE = '{{namespace}}';
+
+    public function __construct(public string $root) {}
+
+    public function path(string $relative): string
+    {
+        return $this->root . '/' . ltrim($relative, '/');
+    }
+
+    public function cliBinary(string $name): string
+    {
+        return $this->path('.cli/vendor/bin/' . $name);
+    }
+
+    public function spaceDirectory(string $space): string
+    {
+        return $this->path('src/Spaces/' . $space);
+    }
+
+    public function spaceNamespace(string $space): string
+    {
+        return self::NAMESPACE . '\\Spaces\\' . $space;
+    }
+}

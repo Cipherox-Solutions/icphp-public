@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli;
+
+use RuntimeException;
+
+/**
+ * The only place that knows how icphp/core is invoked: its generator, check and watcher run through
+ * core's own binary (installed with the repo CLI, run by PHP_BINARY in Tool), so the rest of this CLI never depends on core internals.
+ */
+final readonly class CoreBridge
+{
+    private const string BINARY = '.cli/vendor/bin/icphp-core';
+
+    public function __construct(private Project $project) {}
+
+    public function tool(string $label, string ...$arguments): Tool
+    {
+        $binary = $this->project->path(self::BINARY);
+        if (!is_file($binary)) {
+            throw new RuntimeException('icphp/core is not installed: run `composer install` in .cli/.');
+        }
+
+        return new Tool($label, [$binary, ...$arguments], $this->project->root);
+    }
+}

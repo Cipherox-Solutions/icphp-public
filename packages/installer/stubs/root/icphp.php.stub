@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+// Types the generator cannot derive from a name alone: `./{{name}} generate` writes the rest.
+return [
+    'paths' => ['src'],
+    'types' => [
+        '{{namespace}}\Spaces\Billing\Actions\RefundResult' => [
+            'value' => {{namespace}}\Spaces\Billing\Dto\Refund::class,
+            'error' => {{namespace}}\Spaces\Billing\Errors\RefundError::class,
+        ],
+    ],
+];

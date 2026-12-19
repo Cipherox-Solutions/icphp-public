@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Billing;
+
+/** One row of `payments`. Valinor builds it from the raw row; nothing else sees the array. */
+final readonly class PaymentRow
+{
+    public function __construct(
+        public int $id,
+        public int $amountCents,
+    ) {}
+}

@@ -1,0 +1,28 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Icphp\Core\Console\Application;
+use Icphp\Core\Console\StreamOutput;
+use Icphp\Core\StringList;
+
+(static function (): void {
+    $autoload = $GLOBALS['_composer_autoload_path'] ?? null;
+    $candidates = is_string($autoload) ? [$autoload] : [__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'];
+    foreach ($candidates as $candidate) {
+        if (is_file($candidate)) {
+            require $candidate;
+
+            $cwd = getcwd();
+            if ($cwd === false) {
+                fwrite(STDERR, "Cannot read the current directory.\n");
+                exit(1);
+            }
+            $arguments = array_slice(is_array($_SERVER['argv'] ?? null) ? $_SERVER['argv'] : [], 1);
+            exit((new Application($cwd, new StreamOutput(STDOUT), new StreamOutput(STDERR)))->run(StringList::fromIterable($arguments)));
+        }
+    }
+    fwrite(STDERR, "Cannot find Composer's autoload.php. Run composer install.\n");
+    exit(1);
+})();

@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli\Command;
+
+use RepoCli\CoreBridge;
+use RepoCli\Project;
+use RepoCli\Tool;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/** Every gate CI runs, read-only: generated types up to date, static analysis, rector dry run, code style. */
+#[AsCommand(name: 'check', description: 'Run static analysis and style checks (read-only)')]
+final class CheckCommand extends Command
+{
+    public function __construct(private readonly Project $project)
+    {
+        parent::__construct();
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $root = $this->project->root;
+        $tools = [
+            (new CoreBridge($this->project))->tool('types', 'check'),
+            new Tool('phpstan', [$this->project->cliBinary('phpstan'), 'analyse', '--memory-limit=1G', '--no-progress'], $root),
+            new Tool('rector', [$this->project->cliBinary('rector'), 'process', '--dry-run', '--no-progress-bar'], $root),
+            new Tool('phpcs', [$this->project->cliBinary('phpcs'), '-q'], $root),
+{{#if ui}}
+            new Tool('client', ['bin/console', 'client:generate', 'frontend/src/client.ts', '--check'], $root),
+{{/if}}
+{{#if formatter}}
+            new Tool('pint', [$this->project->cliBinary('pint'), '--test'], $root),
+{{/if}}
+        ];
+
+        $failed = [];
+        foreach ($tools as $tool) {
+            $output->writeln('<info>' . $tool->label . '</info>');
+            if ($tool->run($output->write(...)) !== 0) {
+                $failed[] = $tool->label;
+            }
+        }
+
+        if ($failed !== []) {
+            $output->writeln('<error>Failed: ' . implode(', ', $failed) . '</error>');
+
+            return Command::FAILURE;
+        }
+        $output->writeln('<info>All checks passed.</info>');
+
+        return Command::SUCCESS;
+    }
+}

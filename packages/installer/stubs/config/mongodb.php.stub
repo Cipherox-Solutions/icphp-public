@@ -1,0 +1,9 @@
+<?php
+
+declare(strict_types=1);
+
+/** MongoDB settings, read from the environment (see compose.yaml). */
+return [
+    'url' => getenv('MONGODB_URL') ?: 'mongodb://{{snake}}:secret@mongo:27017/?authSource=admin',
+    'database' => getenv('MONGODB_DB') ?: '{{snake}}',
+];

@@ -1,0 +1,7 @@
+# infra
+
+Infrastructure as code for {{name}}: Terraform, deploy scripts, anything that runs the image rather than builds it.
+
+- `docker/` builds the image.
+- `src/Infrastructure/` is PHP code (database, mail, outside services).
+- This folder deploys.

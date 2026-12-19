@@ -1,0 +1,61 @@
+{
+    "name": "icphp/core",
+    "description": "Ironclad PHP core: Result, typed collections, attributes, strict PHPStan rules and the List/Map/Result generator.",
+    "type": "phpstan-extension",
+    "license": "Apache-2.0",
+    "keywords": ["strict", "phpstan", "result", "collections", "static analysis"],
+    "require": {
+        "php": ">=8.4"
+    },
+    "require-dev": {
+        "ergebnis/phpstan-rules": "^2.19",
+        "nikic/php-parser": "^5.4",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^12.0 || ^13.0",
+        "rector/rector": "^2.0",
+        "shipmonk/phpstan-rules": "^4.0"
+    },
+    "suggest": {
+        "phpstan/phpstan": "Runs the custom rules in extension.neon and the preset in preset.neon.",
+        "phpstan/phpstan-strict-rules": "Required by preset.neon.",
+        "ergebnis/phpstan-rules": "Required by preset.neon.",
+        "shipmonk/phpstan-rules": "Required by preset.neon.",
+        "nikic/php-parser": "Required by the generator (generate, check, watch).",
+        "rector/rector": "Required by watch to apply the safe fixes on save."
+    },
+    "autoload": {
+        "psr-4": {
+            "Icphp\\Core\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Icphp\\Core\\Tests\\": "tests/"
+        },
+        "classmap": ["tests/PHPStan/Fixtures/", "tests/Fixtures/"]
+    },
+    "bin": ["bin/icphp-core"],
+    "scripts": {
+        "test": [
+            "@phpunit",
+            "@phpstan",
+            "@types"
+        ],
+        "phpunit": "phpunit",
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+        "types": "@php bin/icphp-core check"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        }
+    },
+    "extra": {
+        "phpstan": {
+            "includes": ["extension.neon"]
+        }
+    }
+}

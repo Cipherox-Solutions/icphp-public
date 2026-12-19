@@ -1,0 +1,57 @@
+# The Ironclad PHP strictness preset: include it in a project's phpstan.neon.
+# Needs phpstan/phpstan-strict-rules, ergebnis/phpstan-rules and shipmonk/phpstan-rules.
+parameters:
+    level: max
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: true
+    checkMissingCallableSignature: true
+    checkUninitializedProperties: true
+    checkTooWideReturnTypesInProtectedAndPublicMethods: true
+    checkImplicitMixed: true
+    checkBenevolentUnionTypes: true
+    reportPossiblyNonexistentGeneralArrayOffset: true
+    reportPossiblyNonexistentConstantArrayOffset: true
+    reportAnyTypeWideningInVarTag: true
+
+    icphp:
+        checkedExceptions: true
+    exceptions:
+        check:
+            # icphp.missingThrows replaces this check: it also reads #[Throws].
+            missingCheckedExceptionInThrows: false
+            tooWideThrowType: true
+        implicitThrows: false
+        # Bugs, not expected failures: LogicException (incl. ResultNotChecked) and Error need no #[Throws].
+        uncheckedExceptionClasses:
+            - LogicException
+            - Error
+
+    ergebnis:
+        # Covered by icphp.classNotFinal, which also honours #[Open].
+        final:
+            enabled: false
+        noExtends:
+            enabled: false
+        noConstructorParameterWithDefaultValue:
+            enabled: false
+        noNullableReturnTypeDeclaration:
+            enabled: false
+        noParameterWithNullableTypeDeclaration:
+            enabled: false
+        noParameterWithNullDefaultValue:
+            enabled: false
+        noNamedArgument:
+            enabled: false
+        noParameterWithContainerTypeDeclaration:
+            enabled: false
+
+    shipmonkRules:
+        # Asks for @return list<...> docblocks, which hand-written code does not use.
+        enforceListReturn:
+            enabled: false
+        forbidCheckedExceptionInCallable:
+            enabled: false
+        forbidNullInBinaryOperations:
+            enabled: false
+        forbidCast:
+            enabled: false

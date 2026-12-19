@@ -1,0 +1,17 @@
+/vendor/
+/var/
+/.cli/vendor/
+.env
+.env.local
+.local/
+.phpunit.cache/
+.phpunit.result.cache
+.php-cs-fixer.cache
+.phpstan.cache/
+*.icphp-new
+{{#if ui}}
+# Built by `npm run build` in frontend/
+/public/*
+!/public/index.php
+/frontend/node_modules/
+{{/if}}

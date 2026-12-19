@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Billing;
+
+use {{namespace}}\Spaces\Billing\Domain\Money;
+use {{namespace}}\Spaces\Billing\Domain\Payment;
+use {{namespace}}\Spaces\Billing\Domain\PaymentId;
+use {{namespace}}\Spaces\Billing\Domain\Payments;
+use {{namespace}}\Spaces\Billing\Persistence\PaymentRecord;
+use Cycle\ORM\ORMInterface;
+
+final readonly class CyclePayments implements Payments
+{
+    public function __construct(private ORMInterface $orm) {}
+
+    public function find(PaymentId $id): ?Payment
+    {
+        $record = $this->orm->getRepository(PaymentRecord::class)->findByPK($id->value);
+        if (!$record instanceof PaymentRecord) {
+            return null;
+        }
+
+        return new Payment(new PaymentId($record->id()), new Money($record->amountCents()));
+    }
+}

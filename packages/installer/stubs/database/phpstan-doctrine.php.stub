@@ -1,0 +1,11 @@
+<?php
+
+declare(strict_types=1);
+
+use {{namespace}}\Infrastructure\Database\EntityManagerFactory;
+use Doctrine\DBAL\DriverManager;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+// PHPStan only reads the mapping, so an in-memory database is enough and nothing connects.
+return EntityManagerFactory::create(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]));

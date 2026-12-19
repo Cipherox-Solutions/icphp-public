@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# {{name}} repo CLI launcher: check, fix, generate, watch, make:*.
+#
+# Prefers a local PHP (starts in milliseconds). Without one it runs the same CLI in a
+# Composer container, so nothing but Docker is needed.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if command -v php >/dev/null 2>&1 && [ -f "$ROOT/.cli/vendor/autoload.php" ] && [ -f "$ROOT/vendor/autoload.php" ]; then
+  exec php "$ROOT/.cli/console" "$@"
+fi
+
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker is not running, and no local PHP with .cli/vendor and vendor was found." >&2
+  echo "Start Docker, or run: composer install -d .cli && composer install" >&2
+  exit 1
+fi
+
+TTY=()
+if [ -t 0 ] && [ -t 1 ]; then
+  TTY=(-it)
+fi
+
+exec docker run --rm "${TTY[@]}" \
+  --user "$(id -u):$(id -g)" \
+  -e COMPOSER_HOME=/tmp/composer \
+  -v "$ROOT:/workspace" \
+  -w /workspace \
+  composer:2 sh -c '
+    [ -f .cli/vendor/autoload.php ] || composer install -d .cli --no-interaction --quiet
+    [ -f vendor/autoload.php ] || composer install --no-interaction --quiet
+    exec php .cli/console "$@"
+  ' sh "$@"

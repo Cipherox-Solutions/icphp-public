@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rules (generated types, PHPStan max, coding standard)
+        run: ./{{name}} check
+{{#if ui}}
+      - name: Typed client is up to date
+        run: php bin/console client:generate frontend/src/client.ts --check
+      - name: Front end (types, lint, build)
+        working-directory: frontend
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi && npm test
+{{/if}}
+{{#if tests}}
+      - name: Tests
+        run: ./{{name}} test
+{{/if}}
+{{#if docker}}
+      - name: Compose file is valid
+        run: docker compose -f compose.yaml config --quiet
+{{/if}}

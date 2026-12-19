@@ -1,0 +1,50 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+{{#if actions}}
+use {{namespace}}\Infrastructure\App;
+use Icphp\Cli\Cli;
+{{#if ui}}
+use Icphp\Client\GenerateCommand;
+use Icphp\Client\TypeScriptClient;
+{{/if}}
+{{#if jobs}}
+use Icphp\Jobs\Jobs;
+{{/if}}
+{{/if}}
+use Symfony\Component\Console\Application;
+{{#if jobs}}
+use Psr\Log\LogLevel;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Command\LazyCommand;
+use Symfony\Component\Console\Logger\ConsoleLogger;
+{{/if}}
+use Symfony\Component\Console\Output\ConsoleOutput;
+{{#if jobs}}
+use Symfony\Component\Console\Output\OutputInterface;
+{{/if}}
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$output = new ConsoleOutput();
+$application = new Application('{{name}}');
+{{#if actions}}
+$app = App::boot();
+// Every action exposed to the CLI becomes a command: `bin/console billing:refund-payment --payment-id=1 --amount-cents=500`.
+new Cli($app->registry, $app->pipeline, $app->operator())->addTo($application);
+{{#if ui}}
+// `bin/console client:generate frontend/src/client.ts` writes the typed TypeScript client; `--check` fails when it is stale.
+$application->addCommand(new GenerateCommand(new TypeScriptClient($app->registry, $app->rest())));
+{{/if}}
+{{#if jobs}}
+// `bin/console jobs:work default` runs a worker, `jobs:work schedule` the scheduler, `jobs:dispatch` queues one job.
+// Lazy: the queue backend is only reached when a jobs command actually runs.
+$jobs = static fn(): Jobs => $app->jobs(new ConsoleLogger($output, [LogLevel::INFO => OutputInterface::VERBOSITY_NORMAL]));
+$application->addCommand(new LazyCommand('jobs:work', [], 'Run a worker for queues, or the scheduler with `schedule`', false, static fn(): Command => $jobs()->workCommand()));
+$application->addCommand(new LazyCommand('jobs:dispatch', [], 'Queue one action as a job', false, fn(): Command => $jobs()->dispatchCommand($app->operator())));
+{{/if}}
+{{/if}}
+
+exit($application->run(null, $output));

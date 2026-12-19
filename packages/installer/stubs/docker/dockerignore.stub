@@ -1,0 +1,12 @@
+.git
+.cli/vendor
+vendor
+var
+.local
+.env
+.phpunit.cache
+.phpstan.cache
+{{#if ui}}
+frontend/node_modules
+frontend/.astro
+{{/if}}

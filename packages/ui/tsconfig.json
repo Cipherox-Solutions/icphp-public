@@ -1,0 +1,9 @@
+{
+  "extends": "astro/tsconfigs/strictest",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "noPropertyAccessFromIndexSignature": true
+  },
+  "include": [".astro/types.d.ts", "src", "eslint.config.js", "astro.config.mjs"],
+  "exclude": ["node_modules"]
+}

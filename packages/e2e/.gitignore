@@ -1,0 +1,6 @@
+/vendor/
+/var/
+/.phpunit.cache/
+/.phpstan-cache/
+/public/*
+!/public/index.php

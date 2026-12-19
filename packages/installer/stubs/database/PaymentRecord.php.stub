@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Persistence;
+
+use Doctrine\ORM\Mapping as ORM;
+
+/** The stored shape of a payment. Properties stay private; the space talks to Payment, not to this. */
+#[ORM\Entity]
+#[ORM\Table(name: 'payments')]
+final class PaymentRecord
+{
+    #[ORM\Id]
+    #[ORM\Column(type: 'integer')]
+    private int $id;
+
+    #[ORM\Column(name: 'amount_cents', type: 'integer')]
+    private int $amountCents;
+
+    public function __construct(int $id, int $amountCents)
+    {
+        $this->id = $id;
+        $this->amountCents = $amountCents;
+    }
+
+    public function id(): int
+    {
+        return $this->id;
+    }
+
+    public function amountCents(): int
+    {
+        return $this->amountCents;
+    }
+}

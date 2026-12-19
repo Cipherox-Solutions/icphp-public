@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli;
+
+use RuntimeException;
+use Symfony\Component\Process\Process;
+
+/** Runs one external tool in the project root and streams its output. */
+final readonly class Tool
+{
+    /** @param list<string> $command */
+    public function __construct(
+        public string $label,
+        private array $command,
+        private string $directory,
+    ) {}
+
+    /** @param callable(string): void $write */
+    public function run(callable $write): int
+    {
+        $process = new Process([PHP_BINARY, ...$this->command], $this->directory, timeout: null);
+        $process->run(static function (string $type, string $buffer) use ($write): void {
+            $write($buffer);
+        });
+
+        return $process->getExitCode() ?? throw new RuntimeException($this->label . ' did not exit normally.');
+    }
+}

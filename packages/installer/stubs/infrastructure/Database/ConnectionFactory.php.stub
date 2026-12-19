@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Database;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use InvalidArgumentException;
+
+/** Builds the DBAL connection from config/doctrine.php, which reads DATABASE_URL. */
+final readonly class ConnectionFactory
+{
+    public static function fromConfig(string $file): Connection
+    {
+        $config = require $file;
+        if (!is_array($config) || !is_string($config['url'] ?? null)) {
+            throw new InvalidArgumentException($file . ' must return an array with a string "url".');
+        }
+
+        return DriverManager::getConnection(['url' => $config['url']]);
+    }
+}
