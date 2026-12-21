@@ -15,7 +15,10 @@ final readonly class EntityManagerFactory
     {
         $production = getenv('APP_ENV') === 'production';
         // An explicit cache: left to itself, ORMSetup picks Redis whenever ext-redis is loaded and connects to 127.0.0.1.
-        $cache = $production ? new FilesystemAdapter('doctrine', 0, dirname(__DIR__, 3) . '/var/cache') : null;
+        $cache = null;
+        if ($production) {
+            $cache = new FilesystemAdapter('doctrine', 0, dirname(__DIR__, 3) . '/var/cache');
+        }
         $config = ORMSetup::createAttributeMetadataConfig([dirname(__DIR__, 2) . '/Spaces'], !$production, null, $cache);
         // Native lazy objects (PHP 8.4): proxies are not subclasses, so entities can stay final.
         $config->enableNativeLazyObjects(true);

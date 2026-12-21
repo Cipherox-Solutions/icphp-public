@@ -2,6 +2,8 @@
 #   docker compose -f compose.test.yaml run --rm --build core-php84
 #   docker compose -f compose.test.yaml run --rm --build actions-php85   (also cli, rest, mcp, jobs, client)
 #   docker compose -f compose.test.yaml run --rm --build e2e-php84       (starts redis first)
+#   docker compose -f compose.test.yaml run --rm --build infrastructure-php84   (starts postgres, mysql, mongo first)
+#   docker compose -f compose.test.yaml run --rm --build installer-e2e   (generated apps: migrate, seed, integrations:list)
 #   docker compose -f compose.test.yaml run --rm --build client-test      (also ui-test)
 #   docker compose -f compose.test.yaml run --rm --build framework        (also client-pack-check)
 #   docker compose -f compose.test.yaml run --rm --build e2e-browser      (starts e2e-app first)
@@ -19,6 +21,20 @@ x-package: &package
     context: .
     dockerfile: docker/test/Dockerfile
     target: package
+
+x-infrastructure: &infrastructure
+  environment:
+    POSTGRES_HOST: postgres
+    MYSQL_HOST: mysql
+    MONGO_HOST: mongo
+    ICPHP_REQUIRE_DATABASES: "1"
+  depends_on:
+    postgres:
+      condition: service_healthy
+    mysql:
+      condition: service_healthy
+    mongo:
+      condition: service_healthy
 
 x-e2e: &e2e
   environment:
@@ -70,6 +86,16 @@ services:
   client-php85:
     <<: *package
     build: {<<: *package-build, args: {PHP_VERSION: "8.5", PACKAGE: client}}
+  infrastructure-php84:
+    <<: *infrastructure
+    build: {<<: *package-build, target: infrastructure, args: {PHP_VERSION: "8.4"}}
+  infrastructure-php85:
+    <<: *infrastructure
+    build: {<<: *package-build, target: infrastructure, args: {PHP_VERSION: "8.5"}}
+  # Generated apps against real databases: migrate, seed (base and sample), integrations:list, check.
+  installer-e2e:
+    <<: *infrastructure
+    build: {<<: *package-build, target: installer-e2e, args: {PHP_VERSION: "8.4"}}
   e2e-php84:
     <<: [*package, *e2e]
     build: {<<: *package-build, args: {PHP_VERSION: "8.4", PACKAGE: e2e}}
@@ -107,3 +133,28 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+
+  # Test-only credentials for throwaway containers.
+  postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: icphp, POSTGRES_PASSWORD: icphp, POSTGRES_DB: icphp}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "icphp", "-d", "icphp"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+  mysql:
+    image: mysql:8.4
+    environment: {MYSQL_USER: icphp, MYSQL_PASSWORD: icphp, MYSQL_DATABASE: icphp, MYSQL_RANDOM_ROOT_PASSWORD: "yes"}
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uicphp", "-picphp"]
+      interval: 2s
+      timeout: 3s
+      retries: 90
+  mongo:
+    image: mongo:8
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 2s
+      timeout: 5s
+      retries: 60

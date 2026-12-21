@@ -9,7 +9,10 @@ use {{namespace}}\Spaces\Billing\Domain\Payment;
 use {{namespace}}\Spaces\Billing\Domain\PaymentId;
 use {{namespace}}\Spaces\Billing\Domain\Payments;
 use {{namespace}}\Spaces\Billing\Persistence\PaymentRecord;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Exception\ORMException;
+use Icphp\Core\Attribute\Throws;
 
 final readonly class DoctrinePayments implements Payments
 {
@@ -23,5 +26,12 @@ final readonly class DoctrinePayments implements Payments
         }
 
         return new Payment(new PaymentId($record->id()), new Money($record->amountCents()));
+    }
+
+    #[Throws(ORMException::class, UniqueConstraintViolationException::class)]
+    public function add(Payment $payment): void
+    {
+        $this->entities->persist(new PaymentRecord($payment->id->value, $payment->amount->cents));
+        $this->entities->flush();
     }
 }

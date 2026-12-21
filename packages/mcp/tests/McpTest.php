@@ -12,6 +12,7 @@ use Icphp\Actions\Pipeline;
 use Icphp\Actions\Tests\Fixture\Billing\ListPayments;
 use Icphp\Actions\Tests\Fixture\Billing\RefundPayment;
 use Icphp\Core\StringList;
+use Icphp\Mcp\AfterToolCall;
 use Icphp\Mcp\Mcp;
 use PhpMcp\Schema\Content\TextContent;
 use PhpMcp\Schema\Request\CallToolRequest;
@@ -61,10 +62,35 @@ final class McpTest extends TestCase
         self::assertStringContainsString('"code":"forbidden"', $content->text);
     }
 
-    private static function mcp(Caller $caller): Mcp
+    public function testRunsTheAfterCallHookAfterEveryToolCall(): void
+    {
+        $afterCall = new class implements AfterToolCall {
+            private int $calls = 0;
+
+            #[\Override]
+            public function afterToolCall(): void
+            {
+                ++$this->calls;
+            }
+
+            public function calls(): int
+            {
+                return $this->calls;
+            }
+        };
+        $mcp = self::mcp(GrantedCaller::of('agent', 'billing.refund'), $afterCall);
+
+        $mcp->call('billing_refund_payment', ['paymentId' => 1, 'amountCents' => 10]);
+        $mcp->call('billing_refund_payment', ['paymentId' => 2, 'amountCents' => 99999]);
+        $mcp->call('billing_nope', []);
+
+        self::assertSame(2, $afterCall->calls());
+    }
+
+    private static function mcp(Caller $caller, ?AfterToolCall $afterCall = null): Mcp
     {
         $registry = ActionRegistry::fromClasses(new StringList(RefundPayment::class, ListPayments::class));
 
-        return new Mcp($registry, new Pipeline(new AutowireContainer()), $caller);
+        return new Mcp($registry, new Pipeline(new AutowireContainer()), $caller, afterCall: $afterCall);
     }
 }

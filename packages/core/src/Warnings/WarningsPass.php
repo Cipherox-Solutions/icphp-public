@@ -7,6 +7,10 @@ namespace Icphp\Core\Warnings;
 use Icphp\Core\Console\Output;
 use Icphp\Core\PHPStan\Rules\DiscardedResultRule;
 use Icphp\Core\PHPStan\Rules\FailureReturnRule;
+use Icphp\Core\PHPStan\Rules\NullableFailureRule;
+use Icphp\Core\PHPStan\Rules\ServiceStateRule;
+use Icphp\Core\PHPStan\Rules\TupleReturnRule;
+use Icphp\Core\PHPStan\Rules\UnmappedInputRule;
 use Icphp\Core\Process\Process;
 use Icphp\Core\StringList;
 
@@ -16,7 +20,14 @@ use Icphp\Core\StringList;
  */
 final readonly class WarningsPass
 {
-    private const IDENTIFIERS = [FailureReturnRule::IDENTIFIER, DiscardedResultRule::IDENTIFIER];
+    private const array IDENTIFIERS = [
+        FailureReturnRule::IDENTIFIER,
+        DiscardedResultRule::IDENTIFIER,
+        TupleReturnRule::IDENTIFIER,
+        UnmappedInputRule::IDENTIFIER,
+        NullableFailureRule::IDENTIFIER,
+        ServiceStateRule::IDENTIFIER,
+    ];
 
     public function __construct(
         private string $root,
@@ -30,7 +41,7 @@ final readonly class WarningsPass
         $phpstan = $this->phpstanBinary ?? $this->root . '/vendor/bin/phpstan';
         $projectConfig = $this->root . '/' . $this->configuration;
         if (!is_file($phpstan)) {
-            $output->line('The warnings pass needs PHPStan: composer require --dev phpstan/phpstan');
+            $output->line(sprintf('The warnings pass needs PHPStan at %s: composer require --dev phpstan/phpstan', $phpstan));
 
             return 1;
         }

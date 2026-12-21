@@ -22,3 +22,19 @@ const { form, pending, errors, formError, submit } = useAction(billingRefundPaym
 - `errors.<field>` holds the first server message for that field; `formError` holds the rest.
 - Pass `optimistic: (input) => undo` to show the change at once; a failure calls `undo` and shows an error toast.
 - Effects from the server (redirect, toast, reload, emit) run on their own; `ToastRegion` shows toasts.
+
+## Public data at build time
+
+A page reads public data while `astro build` runs, by calling a `#[Reads]` action through the generated client. The result is plain HTML; no JavaScript fetches it.
+
+```astro
+---
+import { buildTimeValue } from '../build-data';
+import { billingListPayments } from '../client';
+
+const paymentIds = await buildTimeValue(billingListPayments, {});
+---
+```
+
+- `ICPHP_API` is the running PHP app to read from (default `http://localhost:8000`). A failed call fails the build.
+- Only public actions work: the build has no session. Per-user data loads in an island after the page shows.

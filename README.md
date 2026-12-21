@@ -20,7 +20,7 @@ Ironclad PHP is not on Packagist or npm. Composer installs it straight from this
 
 ```bash
 composer global config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
-composer global require icphp/framework:^0.1
+composer global require icphp/framework:^0.2
 icphp new my-app --kit=full --ui
 ```
 
@@ -30,7 +30,7 @@ To add Ironclad PHP to an existing project instead:
 
 ```bash
 composer config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
-composer require icphp/framework:^0.1
+composer require icphp/framework:^0.2
 ```
 
 ## Packages
@@ -50,7 +50,7 @@ composer require icphp/framework:^0.1
 
 ## Versions
 
-Releases are git tags (`v0.1.0`); changes are in [CHANGELOG.md](CHANGELOG.md). Until 1.0, a minor version may break the API.
+Releases are git tags (`v0.2.0`); changes are in [CHANGELOG.md](CHANGELOG.md). Until 1.0, a minor version may break the API.
 
 ## Contributing
 

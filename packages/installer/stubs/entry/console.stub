@@ -5,6 +5,21 @@ declare(strict_types=1);
 
 {{#if actions}}
 use {{namespace}}\Infrastructure\App;
+{{/if}}
+use {{namespace}}\Infrastructure\AppIntegrations;
+{{#if seeds}}
+use {{namespace}}\Infrastructure\AppSeeds;
+{{/if}}
+{{#if migrations}}
+use {{namespace}}\Infrastructure\AppSpaces;
+use {{namespace}}\Infrastructure\Database\ConnectionFactory;
+use {{namespace}}\Infrastructure\Database\SpaceMigrations;
+use Doctrine\Migrations\Configuration\Connection\ExistingConnection;
+use Doctrine\Migrations\DependencyFactory;
+use Doctrine\Migrations\Tools\Console\ConsoleRunner;
+use Doctrine\Migrations\Version\Comparator;
+{{/if}}
+{{#if actions}}
 use Icphp\Cli\Cli;
 {{#if ui}}
 use Icphp\Client\GenerateCommand;
@@ -14,11 +29,20 @@ use Icphp\Client\TypeScriptClient;
 use Icphp\Jobs\Jobs;
 {{/if}}
 {{/if}}
+use Icphp\Infrastructure\Integrations\Console\IntegrationsCommand;
+{{#if seeds}}
+use Icphp\Infrastructure\Seeds\Console\SeedCommand;
+use Icphp\Infrastructure\Seeds\Console\SeedStatusCommand;
+{{/if}}
 use Symfony\Component\Console\Application;
 {{#if jobs}}
 use Psr\Log\LogLevel;
+{{/if}}
+{{#if jobs || seeds}}
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\LazyCommand;
+{{/if}}
+{{#if jobs}}
 use Symfony\Component\Console\Logger\ConsoleLogger;
 {{/if}}
 use Symfony\Component\Console\Output\ConsoleOutput;
@@ -46,5 +70,24 @@ $application->addCommand(new LazyCommand('jobs:work', [], 'Run a worker for queu
 $application->addCommand(new LazyCommand('jobs:dispatch', [], 'Queue one action as a job', false, fn(): Command => $jobs()->dispatchCommand($app->operator())));
 {{/if}}
 {{/if}}
+{{#if migrations}}
+// `bin/console migrations:migrate` applies migrations/<Space>/, space by space in dependency order;
+// `migrations:diff --namespace='{{namespace}}\Migrations\Billing'` drafts the next one for a space.
+$migrations = SpaceMigrations::of(AppSpaces::load(), dirname(__DIR__) . '/migrations');
+$dependencies = DependencyFactory::fromConnection(
+    $migrations->configuration(dirname(__DIR__) . '/config/migrations.php'),
+    new ExistingConnection(ConnectionFactory::fromConfig(dirname(__DIR__) . '/config/doctrine.php')),
+);
+$dependencies->setService(Comparator::class, $migrations);
+ConsoleRunner::addCommands($application, $dependencies);
+{{/if}}
+{{#if seeds}}
+// `bin/console seed` runs each base seeder once; `--context=sample` adds the sample data. `seed:status` lists them.
+// Lazy: the database is only reached when a seed command runs.
+$application->addCommand(new LazyCommand('seed', [], 'Run the seeders that have not run yet', false, static fn(): Command => new SeedCommand(AppSeeds::create())));
+$application->addCommand(new LazyCommand('seed:status', [], 'List every seeder and whether it ran', false, static fn(): Command => new SeedStatusCommand(AppSeeds::create())));
+{{/if}}
+// `bin/console integrations:list` shows each third-party integration and whether its env settings are complete.
+$application->addCommand(new IntegrationsCommand(AppIntegrations::create()));
 
 exit($application->run(null, $output));

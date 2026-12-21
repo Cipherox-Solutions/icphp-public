@@ -1,0 +1,7 @@
+# The sample app: no host port, one FrankenPHP worker that restarts every 3 requests.
+services:
+  app:
+    ports: !reset []
+    environment:
+      FRANKENPHP_WORKERS: "1"
+      MAX_REQUESTS: "3"

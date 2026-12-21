@@ -8,4 +8,5 @@ use {{namespace}}\Infrastructure\App;
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 // Every action exposed to MCP is a tool; an agent starts this file and talks to it over stdio.
-App::boot()->mcp()->serveStdio();
+// `--dev` adds the inspection and check tools for the coding agent working on this app.
+App::boot()->mcp(in_array('--dev', $argv, true))->serveStdio();

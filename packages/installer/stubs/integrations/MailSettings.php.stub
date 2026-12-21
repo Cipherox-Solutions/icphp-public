@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Mail;
+
+/** The mail provider's settings, mapped from MAIL_HOST, MAIL_PORT, MAIL_FROM and MAIL_API_KEY. */
+final readonly class MailSettings
+{
+    public function __construct(
+        public string $host,
+        public int $port,
+        public string $from,
+        #[\SensitiveParameter]
+        public string $apiKey,
+    ) {}
+}

@@ -1,8 +1,14 @@
 ---
 import Shell from '../layouts/Shell.astro';
 import RefundForm from '../components/RefundForm.vue';
+import { buildTimeValue } from '../build-data';
+import { billingListPayments } from '../client';
+
+// Public data is read once, while `astro build` runs, by calling a #[Reads] action: it ends up in the static HTML.
+const paymentIds = await buildTimeValue(billingListPayments, {});
 ---
 
 <Shell title="Refunds">
+  <p data-testid="refundable">Refundable payments: <span>{paymentIds.join(', ')}</span></p>
   <RefundForm client:load />
 </Shell>

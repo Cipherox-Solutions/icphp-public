@@ -61,6 +61,8 @@ final readonly class Context
                 'cycle' => $options->database === Database::Cycle,
                 'dbal' => $options->database === Database::Dbal,
                 'orm' => $options->database->isOrm(),
+                // An ORM whose identity map outlives a request in a worker: App::endRequest clears it.
+                'identityMap' => $options->database->isOrm() || ($options->document && $options->database === Database::None),
                 'migrations' => $options->database === Database::Doctrine || $options->database === Database::Dbal,
                 'jobs' => $options->jobs !== Jobs::None,
                 'redis' => $options->jobs === Jobs::Redis,
@@ -81,7 +83,8 @@ final readonly class Context
                 'sqlUrl' => $sql,
                 'workers' => $options->docker && $options->jobs !== Jobs::None,
                 'framework' => $corePath === null,
-                'noConfig' => !$options->usesDatabase() && $options->jobs === Jobs::None,
+                'seeds' => $options->appCli && $options->usesDatabase(),
+                'integrations' => $options->appCli,
             ],
         );
     }
@@ -92,7 +95,9 @@ final readonly class Context
             Engine::Postgres => sprintf('postgresql://%1$s:%2$s@postgres:5432/%1$s?serverVersion=17&charset=utf8', $name, $password),
             Engine::Mysql => sprintf('mysql://%1$s:%2$s@mysql:3306/%1$s?serverVersion=8.4&charset=utf8mb4', $name, $password),
             Engine::Mariadb => sprintf('mysql://%1$s:%2$s@mariadb:3306/%1$s?serverVersion=11.4.0-MariaDB&charset=utf8mb4', $name, $password),
-            Engine::Sqlite => 'sqlite:///var/data.db',
+            // Absolute (four slashes): FrankenPHP serves from /app/public, so a relative path would differ per role.
+            // var/data is a volume shared by every container of the app.
+            Engine::Sqlite => 'sqlite:////app/var/data/app.db',
         };
     }
 

@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure;
+
+use Icphp\Core\Space\SpaceRegistry;
+
+/** The spaces in src/Spaces, read from their manifests, minus those config/spaces.php switches off. */
+final class AppSpaces
+{
+    public static function load(): SpaceRegistry
+    {
+        return SpaceRegistry::fromConfig(__DIR__ . '/../Spaces', '{{namespace}}\Spaces', dirname(__DIR__, 2) . '/config/spaces.php');
+    }
+}

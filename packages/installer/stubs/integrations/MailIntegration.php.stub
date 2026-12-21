@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Mail;
+
+use Icphp\Infrastructure\Integrations\Env;
+use Icphp\Infrastructure\Integrations\Integration;
+
+/**
+ * An example third-party integration: off until its MAIL_* variables are set, and loud when they are half set.
+ * Any use while it is not configured throws IntegrationNotConfigured naming the missing variables.
+ */
+final readonly class MailIntegration extends Integration
+{
+    public function __construct(Env $env)
+    {
+        parent::__construct('mail', 'MAIL_', MailSettings::class, $env);
+    }
+
+    public function settings(): MailSettings
+    {
+        $settings = $this->configured();
+        if (!$settings instanceof MailSettings) {
+            throw new \LogicException('The mail settings did not map to MailSettings.');
+        }
+
+        return $settings;
+    }
+
+    /** A stub: replace the body with your provider's SDK call. */
+    public function send(string $to, string $subject): string
+    {
+        $settings = $this->settings();
+
+        return sprintf('"%s" to %s from %s via %s:%d', $subject, $to, $settings->from, $settings->host, $settings->port);
+    }
+}

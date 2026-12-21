@@ -18,12 +18,27 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 {{/if}}
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+{{#if rest && identityMap}}
+use Symfony\Component\HttpKernel\TerminableInterface;
+{{/if}}
 
 {{#if rest}}
 /** The app's HTTP entry: `/healthz` for the container health check, `/openapi.json`, then the actions exposed to REST. */
+{{#if identityMap}}
+final readonly class Kernel implements HttpKernelInterface, TerminableInterface
+{{#else}}
 final readonly class Kernel implements HttpKernelInterface
+{{/if}}
 {
     public function __construct(private App $app) {}
+{{#if identityMap}}
+
+    /** Runs after the response is sent: a worker serves the next request, so nothing this one loaded may stay. */
+    public function terminate(Request $request, Response $response): void
+    {
+        $this->app->endRequest();
+    }
+{{/if}}
 
     public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = true): Response
     {

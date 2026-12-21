@@ -36,6 +36,14 @@ final class EndToEndTest extends TestCase
         self::$server?->stop(0);
     }
 
+    public function testPermissionsList(): void
+    {
+        $list = self::console('', 'permissions:list', '--format=json');
+        self::assertSame(0, $list->exitCode, $list->output);
+        self::assertStringContainsString('"billing.refund": [', $list->output);
+        self::assertStringContainsString('"public": [', $list->output);
+    }
+
     #[Throws(\JsonException::class)]
     public function testHttp(): void
     {

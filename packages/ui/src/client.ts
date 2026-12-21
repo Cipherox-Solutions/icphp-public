@@ -21,5 +21,8 @@ export interface RefundRequest {
 
 export type RefundState = 'pending' | 'done';
 
+/** List the ids of the payments that can be refunded. */
+export const billingListPayments = defineAction<Record<string, never>, number[], never>('GET', '/rest/billing/list-payments', 'billing.list-payments');
+
 /** Refund part or all of a payment. */
 export const billingRefundPayment = defineAction<RefundRequest, Refund, RefundError>('POST', '/rest/billing/refund-payment', 'billing.refund-payment');

@@ -4,7 +4,29 @@ declare(strict_types=1);
 
 namespace {{namespace}}\Infrastructure;
 
+{{#if doctrine}}
+use {{namespace}}\Infrastructure\Billing\DoctrinePayments;
+use {{namespace}}\Infrastructure\Database\ConnectionFactory;
+use {{namespace}}\Infrastructure\Database\EntityManagerFactory;
+use Doctrine\ORM\EntityManagerInterface;
+{{/if}}
+{{#if dbal}}
+use {{namespace}}\Infrastructure\Billing\DbalPayments;
+use {{namespace}}\Infrastructure\Database\ConnectionFactory;
+{{/if}}
+{{#if cycle}}
+use {{namespace}}\Infrastructure\Billing\CyclePayments;
+use {{namespace}}\Infrastructure\Database\OrmFactory;
+use Cycle\ORM\ORMInterface;
+{{/if}}
+{{#if document && !database}}
+use {{namespace}}\Infrastructure\Billing\MongoPayments;
+use {{namespace}}\Infrastructure\Database\DocumentManagerFactory;
+use Doctrine\ODM\MongoDB\DocumentManager;
+{{/if}}
+{{#if !database && !document}}
 use {{namespace}}\Infrastructure\Billing\FixturePayments;
+{{/if}}
 {{#if jobsDatabase}}
 use {{namespace}}\Infrastructure\Jobs\DoctrineQueues;
 {{/if}}
@@ -15,6 +37,7 @@ use Icphp\Actions\AutowireContainer;
 use Icphp\Actions\Caller;
 use Icphp\Actions\GrantedCaller;
 use Icphp\Actions\Pipeline;
+use Icphp\Core\Space\SpaceRegistry;
 {{#if jobs}}
 use Icphp\Jobs\Jobs;
 {{#if redis}}
@@ -22,6 +45,12 @@ use Icphp\Jobs\RedisQueues;
 {{/if}}
 {{/if}}
 {{#if mcp}}
+use Icphp\Actions\Inspect\Inspector;
+use Icphp\Core\StringList;
+use Icphp\Mcp\DevTools;
+{{#if identityMap}}
+use Icphp\Mcp\AfterToolCall;
+{{/if}}
 use Icphp\Mcp\Mcp;
 {{/if}}
 {{#if rest}}
@@ -29,29 +58,127 @@ use Icphp\Rest\Rest;
 {{/if}}
 {{#if jobs}}
 use Psr\Log\LoggerInterface;
+{{#if identityMap}}
+use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
+use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
+{{/if}}
 {{/if}}
 
 /**
- * Wires the actions: one registry of everything marked #[Action], one pipeline, and the surfaces this
+ * Wires the actions: the enabled spaces, one registry of their #[Action] classes, one pipeline, and the surfaces this
  * project turned on. Surfaces only translate; permissions, validation and errors live in the pipeline.
  */
+{{#if mcp && identityMap}}
+final readonly class App implements AfterToolCall
+{{#else}}
 final readonly class App
+{{/if}}
 {
-    public function __construct(public ActionRegistry $registry, public Pipeline $pipeline) {}
+{{#if rest}}
+    private Rest $rest;
+
+{{/if}}
+    public function __construct(
+        public SpaceRegistry $spaces,
+        public ActionRegistry $registry,
+        public Pipeline $pipeline,
+{{#if doctrine}}
+        private EntityManagerInterface $entities,
+{{/if}}
+{{#if cycle}}
+        private ORMInterface $orm,
+{{/if}}
+{{#if document && !database}}
+        private DocumentManager $documents,
+{{/if}}
+    ) {
+{{#if rest}}
+{{#if ui}}
+        // The built pages sit at the root; the front end calls the actions under /rest.
+        $this->rest = new Rest($registry, $pipeline, '/rest');
+{{#else}}
+        $this->rest = new Rest($registry, $pipeline);
+{{/if}}
+{{/if}}
+    }
 
     public static function boot(): self
     {
         // Production reads the action list from a file written at build time (icphp-actions cache).
-        $cache = getenv('APP_ENV') === 'production' ? dirname(__DIR__, 2) . '/var/cache/actions.php' : null;
+        $cache = null;
+        if (getenv('APP_ENV') === 'production') {
+            $cache = dirname(__DIR__, 2) . '/var/cache/actions.php';
+        }
+        // Fails fast on a space without a manifest, an unknown or disabled dependency, or a cycle.
+        $spaces = AppSpaces::load();
         try {
-            $registry = ActionRegistry::discover(dirname(__DIR__), '{{namespace}}', $cache);
+            $registry = ActionRegistry::discover(dirname(__DIR__), '{{namespace}}', $cache)->forSpaces($spaces);
         } catch (ActionCacheError $error) {
             throw new \LogicException($error->getMessage(), 0, $error);
         }
-        $container = new AutowireContainer()->with(Payments::class, new FixturePayments());
+        // The example space's repository. Nothing connects here: the database is reached on the first query.
+{{#if doctrine}}
+        $entities = EntityManagerFactory::create(ConnectionFactory::fromConfig(dirname(__DIR__, 2) . '/config/doctrine.php'));
+        $container = new AutowireContainer()->with(Payments::class, new DoctrinePayments($entities));
 
-        return new self($registry, new Pipeline($container));
+        return new self($spaces, $registry, new Pipeline($container), $entities);
+{{/if}}
+{{#if dbal}}
+        $payments = new DbalPayments(ConnectionFactory::fromConfig(dirname(__DIR__, 2) . '/config/doctrine.php'));
+
+        return new self($spaces, $registry, new Pipeline(new AutowireContainer()->with(Payments::class, $payments)));
+{{/if}}
+{{#if cycle}}
+        $orm = OrmFactory::fromConfig(dirname(__DIR__, 2) . '/config/cycle.php');
+        $container = new AutowireContainer()->with(Payments::class, new CyclePayments($orm));
+
+        return new self($spaces, $registry, new Pipeline($container), $orm);
+{{/if}}
+{{#if document && !database}}
+        $config = require dirname(__DIR__, 2) . '/config/mongodb.php';
+        if (!is_array($config) || !is_string($config['url'] ?? null) || !is_string($config['database'] ?? null)) {
+            throw new \InvalidArgumentException('config/mongodb.php must return an array with a string "url" and "database".');
+        }
+
+        try {
+            $documents = DocumentManagerFactory::create($config['url'], $config['database']);
+        } catch (\MongoDB\Driver\Exception\RuntimeException $error) {
+            // Building the client only parses the URL, so this is a configuration mistake.
+            throw new \LogicException('config/mongodb.php has an invalid "url": ' . $error->getMessage(), 0, $error);
+        }
+        $container = new AutowireContainer()->with(Payments::class, new MongoPayments($documents));
+
+        return new self($spaces, $registry, new Pipeline($container), $documents);
+{{/if}}
+{{#if !database && !document}}
+        // A stand-in that knows payments 1-1000; turn on a database module for a real repository.
+        return new self($spaces, $registry, new Pipeline(new AutowireContainer()->with(Payments::class, new FixturePayments())));
+{{/if}}
     }
+
+{{#if identityMap}}
+    /** Call after each request in a long-lived process, so the next one never sees entities the last one loaded. */
+    public function endRequest(): void
+    {
+{{#if doctrine}}
+        $this->entities->clear();
+{{/if}}
+{{#if cycle}}
+        $this->orm->getHeap()->clean();
+{{/if}}
+{{#if document && !database}}
+        $this->documents->clear();
+{{/if}}
+    }
+{{#if mcp}}
+
+    #[\Override]
+    public function afterToolCall(): void
+    {
+        $this->endRequest();
+    }
+{{/if}}
+{{/if}}
 
     /** Whoever runs the console or the MCP server on this machine may do everything. */
     public function operator(): Caller
@@ -68,24 +195,42 @@ final readonly class App
             return GrantedCaller::anonymous();
         }
 
-        return hash_equals('Bearer ' . $token, $authorization) ? GrantedCaller::of('api', '*') : GrantedCaller::anonymous();
+        if (!hash_equals('Bearer ' . $token, $authorization)) {
+            return GrantedCaller::anonymous();
+        }
+
+        return GrantedCaller::of('api', '*');
     }
 
+    /** Built once in the constructor, so a worker compiles its routes once, not on every request. */
     public function rest(): Rest
     {
-        {{#if ui}}
-        // The built pages sit at the root; the front end calls the actions under /rest.
-        return new Rest($this->registry, $this->pipeline, '/rest');
-{{#else}}
-        return new Rest($this->registry, $this->pipeline);
-{{/if}}
+        return $this->rest;
     }
 {{/if}}
 {{#if mcp}}
 
-    public function mcp(): Mcp
+    /** With $dev the server also offers actions_list, permissions_list, spaces_list and check; never in production. */
+    public function mcp(bool $dev = false): Mcp
     {
-        return new Mcp($this->registry, $this->pipeline, $this->operator(), '{{name}}', '0.1.0');
+        $tools = null;
+        if ($dev) {
+            if (getenv('APP_ENV') === 'production') {
+                throw new \LogicException('The MCP dev tools are not available in production.');
+            }
+            $tools = new DevTools(
+                new Inspector($this->registry, $this->spaces),
+                dirname(__DIR__, 2),
+                new StringList(PHP_BINARY, '.cli/vendor/bin/icphp-core', 'check', '--format=json', '--phpstan=.cli/vendor/bin/phpstan'),
+            );
+        }
+
+{{#if identityMap}}
+        // The server answers many tool calls: each one starts without the entities the last one loaded.
+        return new Mcp($this->registry, $this->pipeline, $this->operator(), '{{name}}', '0.1.0', dev: $tools, afterCall: $this);
+{{#else}}
+        return new Mcp($this->registry, $this->pipeline, $this->operator(), '{{name}}', '0.1.0', dev: $tools);
+{{/if}}
     }
 {{/if}}
 {{#if jobs}}
@@ -94,8 +239,15 @@ final readonly class App
     {
 {{#if redis}}
         $dsn = getenv('REDIS_DSN');
+        if ($dsn === false || $dsn === '') {
+            $dsn = 'redis://redis:6379';
+        }
 
-        return new Jobs($this->registry, $this->pipeline, new RedisQueues($dsn === false || $dsn === '' ? 'redis://redis:6379' : $dsn), $logger);
+{{#if identityMap}}
+        $jobs = new Jobs($this->registry, $this->pipeline, new RedisQueues($dsn), $logger);
+{{#else}}
+        return new Jobs($this->registry, $this->pipeline, new RedisQueues($dsn), $logger);
+{{/if}}
 {{/if}}
 {{#if jobsDatabase}}
         $url = getenv('DATABASE_URL');
@@ -103,7 +255,18 @@ final readonly class App
             throw new \InvalidArgumentException('DATABASE_URL is not set.');
         }
 
+{{#if identityMap}}
+        $jobs = new Jobs($this->registry, $this->pipeline, new DoctrineQueues($url), $logger);
+{{#else}}
         return new Jobs($this->registry, $this->pipeline, new DoctrineQueues($url), $logger);
+{{/if}}
+{{/if}}
+{{#if identityMap}}
+        // A worker handles many jobs: each one starts without the entities the last one loaded.
+        $jobs->events()->addListener(WorkerMessageHandledEvent::class, $this->endRequest(...));
+        $jobs->events()->addListener(WorkerMessageFailedEvent::class, $this->endRequest(...));
+
+        return $jobs;
 {{/if}}
     }
 {{/if}}

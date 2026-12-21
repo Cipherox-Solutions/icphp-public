@@ -36,6 +36,7 @@
         "icphp/mcp": "self.version",
         "icphp/jobs": "self.version",
         "icphp/client": "self.version",
+        "icphp/infrastructure": "self.version",
         "icphp/installer": "self.version"
     },
     "suggest": {
@@ -51,6 +52,7 @@
             "Icphp\\Mcp\\": "packages/mcp/src/",
             "Icphp\\Jobs\\": "packages/jobs/src/",
             "Icphp\\Client\\": "packages/client/php/src/",
+            "Icphp\\Infrastructure\\": "packages/infrastructure/src/",
             "Icphp\\Installer\\": "packages/installer/src/"
         }
     },

@@ -6,7 +6,7 @@ Ironclad PHP is not on Packagist; Composer installs it from GitHub. The installe
 
 ```
 composer global config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
-composer global require icphp/framework:^0.1
+composer global require icphp/framework:^0.2
 ```
 
 Generated apps require `icphp/framework` from the same repository, and the front end installs `@icphp/client` from the
@@ -46,6 +46,18 @@ the bearer token in `APP_API_TOKEN`; the console and MCP run as an operator.
 Files are Managed (replaced only while untouched; edited ones get a `.icphp-new` next to them), Seed (written once,
 yours afterwards) or Merged (`composer.json`: missing packages are added). `.icphp.json` records the choices and hashes.
 
+## Spaces
+
+Each space has a manifest, `src/Spaces/<Space>/<Space>Space.php` with `#[SpaceManifest('<space>')]` and one
+`#[DependsOn('<other>')]` per space it uses; `make:action` writes it for a new space. `config/spaces.php` disables
+spaces (`['disabled' => ['reports']]`): their actions are not registered and their migrations do not run.
+`App::$spaces` (`AppSpaces::load()`) fails at boot on a missing manifest, an unknown or disabled dependency, or a cycle,
+and `->ordered()` lists the enabled spaces with each after the ones it depends on (use it to order seeds).
+
+Doctrine migrations live per space in `migrations/<Space>/` (namespace `<App>\Migrations\<Space>`) and run in that
+dependency order (`SpaceMigrations`); a folder there that is not a space fails the console. Cycle syncs its tables at
+boot and MongoDB has no migrations, so neither has the folder.
+
 ## Tests
 
 ```
@@ -76,3 +88,14 @@ Every choice generates a `Payments` repository over a `PaymentRecord`/`PaymentRo
 and the space's `Persistence` folder. ORM collections stay private; public methods return generated `<X>List`/`<X>Map`,
 and lookups that can fail return `<X>Result` (enforced by icphp/core, not by the installer).
 `--database=eloquent` (or `--orm=eloquent`) is rejected: magic properties, `__call` and array attributes break the strict rules.
+
+## Seeds and integrations
+
+With `app-cli`, the project requires `icphp/infrastructure` and `bin/console` gets:
+
+- `integrations:list`: each third-party integration, its env prefix and whether its settings are complete.
+  The example `src/Infrastructure/Mail/MailIntegration.php` maps `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM` and `MAIL_API_KEY`
+  into `MailSettings`; using it while they are unset throws `IntegrationNotConfigured`.
+- With a database, `seed` and `seed:status`: `src/Spaces/Billing/Seeds/` has a base seeder (always runs) and a
+  `sample` one (`seed --context=sample`). Each runs once; the ledger (`icphp_seeds`) lives in the app's own database
+  and commits with the seeder. `src/Infrastructure/AppSeeds.php` lists the seeders and the order of spaces.

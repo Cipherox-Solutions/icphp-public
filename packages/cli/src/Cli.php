@@ -32,6 +32,7 @@ final readonly class Cli implements Surface
         foreach ($this->registry->exposedTo(self::class) as $action) {
             $application->addCommand($this->command($action));
         }
+        $application->addCommand(new PermissionsCommand($this->registry));
     }
 
     public function command(ActionDefinition $action): ActionCommand

@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure;
+
+{{#if doctrine}}
+use {{namespace}}\Infrastructure\Billing\DoctrinePayments;
+use {{namespace}}\Infrastructure\Database\ConnectionFactory;
+use {{namespace}}\Infrastructure\Database\EntityManagerFactory;
+use Icphp\Infrastructure\Seeds\Ledger\DbalSeedLedger;
+{{/if}}
+{{#if dbal}}
+use {{namespace}}\Infrastructure\Billing\DbalPayments;
+use {{namespace}}\Infrastructure\Database\ConnectionFactory;
+use Icphp\Infrastructure\Seeds\Ledger\DbalSeedLedger;
+{{/if}}
+{{#if cycle}}
+use {{namespace}}\Infrastructure\Billing\CyclePayments;
+use {{namespace}}\Infrastructure\Database\OrmFactory;
+use Cycle\Database\Exception\DBALException;
+use Icphp\Infrastructure\Seeds\Ledger\CycleSeedLedger;
+{{/if}}
+{{#if document && !database}}
+use {{namespace}}\Infrastructure\Billing\MongoPayments;
+use {{namespace}}\Infrastructure\Database\DocumentManagerFactory;
+use Icphp\Infrastructure\Seeds\Ledger\MongoSeedLedger;
+use MongoDB\Driver\Exception\RuntimeException;
+{{/if}}
+{{#if cycle || document && !database}}
+use Icphp\Core\Attribute\Throws;
+{{/if}}
+use {{namespace}}\Spaces\Billing\Seeds\ReferencePayment;
+use {{namespace}}\Spaces\Billing\Seeds\SamplePayments;
+use Icphp\Infrastructure\Seeds\SeedCatalog;
+use Icphp\Infrastructure\Seeds\Seeds;
+use Icphp\Infrastructure\Seeds\SpaceOrder;
+
+/**
+ * Wires the seeders for `bin/console seed`: the spaces in seed order, every seeder, and the ledger that records
+ * what ran in the app's own database. Seeders and the ledger share one connection, so a seeder and its record
+ * commit together.
+ */
+final readonly class AppSeeds
+{
+{{#if cycle}}
+    #[Throws(DBALException::class)]
+{{/if}}
+{{#if document && !database}}
+    #[Throws(RuntimeException::class)]
+{{/if}}
+    public static function create(): Seeds
+    {
+        $root = dirname(__DIR__, 2);
+{{#if doctrine}}
+        $connection = ConnectionFactory::fromConfig($root . '/config/doctrine.php');
+        $payments = new DoctrinePayments(EntityManagerFactory::create($connection));
+        $ledger = new DbalSeedLedger($connection);
+{{/if}}
+{{#if dbal}}
+        $connection = ConnectionFactory::fromConfig($root . '/config/doctrine.php');
+        $payments = new DbalPayments($connection);
+        $ledger = new DbalSeedLedger($connection);
+{{/if}}
+{{#if cycle}}
+        $orm = OrmFactory::fromConfig($root . '/config/cycle.php');
+        $payments = new CyclePayments($orm);
+        $ledger = new CycleSeedLedger($orm->getFactory()->database());
+{{/if}}
+{{#if document && !database}}
+        $config = require $root . '/config/mongodb.php';
+        if (!is_array($config) || !is_string($config['url'] ?? null) || !is_string($config['database'] ?? null)) {
+            throw new \InvalidArgumentException('config/mongodb.php must return an array with a string "url" and "database".');
+        }
+        $documents = DocumentManagerFactory::create($config['url'], $config['database']);
+        $payments = new MongoPayments($documents);
+        $ledger = new MongoSeedLedger($documents->getClient()->getCollection($config['database'], MongoSeedLedger::COLLECTION));
+{{/if}}
+
+        return new Seeds(
+            SeedCatalog::of(new ReferencePayment($payments), new SamplePayments($payments)),
+            // Each space seeds after the spaces its manifest depends on; a disabled space's seeders are skipped.
+            SpaceOrder::fromSpaces(AppSpaces::load()),
+            $ledger,
+        );
+    }
+}

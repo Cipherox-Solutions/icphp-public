@@ -33,6 +33,7 @@ use React\EventLoop\Loop;
 /**
  * The MCP surface: each action exposed to Mcp::class is the tool "<space>_<action>", its input schema the DTO's.
  * Every call returns the envelope as JSON text; isError is set when it is not ok. Tools run as one Caller.
+ * With DevTools, four more read-only tools (actions_list, permissions_list, spaces_list, check) show an agent the app.
  */
 final readonly class Mcp implements Surface
 {
@@ -44,9 +45,14 @@ final readonly class Mcp implements Surface
         private Caller $caller,
         private string $name = 'icphp',
         private string $version = '1.0.0',
+        private ?DevTools $dev = null,
+        private ?AfterToolCall $afterCall = null,
     ) {
         $tools = new StringMap();
         foreach ($registry->exposedTo(self::class) as $action) {
+            if ($dev?->has($action->name->tool()) === true) {
+                throw new \LogicException(sprintf('The action %s is the MCP tool "%s", which the dev tools use.', $action->name->id(), $action->name->tool()));
+            }
             $tools = $tools->with($action->name->tool(), $action->name->id());
         }
         $this->tools = $tools;
@@ -63,6 +69,16 @@ final readonly class Mcp implements Surface
         return $this->tools->has($tool);
     }
 
+    public function hasDevTool(string $tool): bool
+    {
+        return $this->dev?->has($tool) === true;
+    }
+
+    public function callDevTool(string $tool): DevToolResult
+    {
+        return $this->dev?->call($tool) ?? throw new \LogicException('This MCP server has no dev tools.');
+    }
+
     /** Runs a tool call through the pipeline; an unknown tool is a 404 envelope. */
     public function call(string $tool, mixed $arguments): Outcome
     {
@@ -70,7 +86,11 @@ final readonly class Mcp implements Surface
             return Outcome::notFound(sprintf('No tool "%s".', $tool));
         }
 
-        return $this->pipeline->run($this->registry->get($this->tools->get($tool)), Input::fromValues($arguments), $this->caller);
+        try {
+            return $this->pipeline->run($this->registry->get($this->tools->get($tool)), Input::fromValues($arguments), $this->caller);
+        } finally {
+            $this->afterCall?->afterToolCall();
+        }
     }
 
     public function tool(ActionDefinition $action): Tool
@@ -106,6 +126,7 @@ final readonly class Mcp implements Surface
         foreach ($this->registry->exposedTo(self::class) as $action) {
             $registry->registerTool($this->tool($action), self::unreachable(...), true);
         }
+        $this->dev?->register($registry);
         $subscriptions = new SubscriptionManager($logger);
         $dispatcher = new ActionDispatcher($configuration, $registry, $subscriptions, $this);
         $protocol = new Protocol($configuration, $registry, $sessions, $dispatcher, $subscriptions);

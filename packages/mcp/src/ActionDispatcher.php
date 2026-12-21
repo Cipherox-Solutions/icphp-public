@@ -26,6 +26,11 @@ final class ActionDispatcher extends Dispatcher
     #[\Override]
     public function handleToolCall(CallToolRequest $request): CallToolResult
     {
+        if ($this->mcp->hasDevTool($request->name)) {
+            $result = $this->mcp->callDevTool($request->name);
+
+            return new CallToolResult([TextContent::make($result->text)], $result->isError);
+        }
         if (!$this->mcp->hasTool($request->name)) {
             return parent::handleToolCall($request);
         }

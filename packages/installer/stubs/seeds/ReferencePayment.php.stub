@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Seeds;
+
+use {{namespace}}\Spaces\Billing\Domain\Money;
+use {{namespace}}\Spaces\Billing\Domain\Payment;
+use {{namespace}}\Spaces\Billing\Domain\PaymentId;
+use {{namespace}}\Spaces\Billing\Domain\Payments;
+use Icphp\Infrastructure\Seeds\Attribute\Seed;
+use Icphp\Infrastructure\Seeds\Seeder;
+
+/** Base data: every environment has payment 1. Runs once; `bin/console seed` records it in icphp_seeds. */
+#[Seed('billing', 'reference-payment')]
+final readonly class ReferencePayment implements Seeder
+{
+    public function __construct(private Payments $payments) {}
+
+    public function run(): void
+    {
+        $this->payments->add(new Payment(new PaymentId(1), new Money(4200)));
+    }
+}

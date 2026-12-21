@@ -69,6 +69,8 @@ type: a generated `<X>Result` (error enum or error DTO), a DTO, a List or Map, a
   folder for `#[Action]` classes. With a cache file, the class list is written once and read after that
   (delete the file, or run `vendor/bin/icphp-actions cache <dir> <namespace> <file>` on deploy).
 - `ActionRegistry::fromClasses(StringList)`, `new ActionRegistry(ActionDefinition ...)`.
+- `forSpaces(SpaceRegistry)`: keeps the actions of enabled spaces (core's `SpaceRegistry`, read from the
+  space manifests); an action whose `#[Space]` has no manifest is an `InvalidAction`. Boot calls it.
 - `has(id)`, `get(id)` (`UnknownAction` when missing), `all()`, `exposedTo(Surface::class)`, `permissions()`.
 - `ActionDefinition`: `class`, `name`, `description`, `permission`, `isPublic`, `surfaces`, `reads`,
   `inputClass`, `takesEffects`; `isExposedTo(surfaceClass)`, `isCallableBy(Caller)`.

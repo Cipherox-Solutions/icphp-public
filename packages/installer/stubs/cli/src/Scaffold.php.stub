@@ -35,7 +35,17 @@ final readonly class Scaffold
     /** Creates `src/Spaces/<space>/<folder>/<class>.php` and returns its relative path. */
     public function write(string $space, string $folder, string $class, string $body): string
     {
-        $relative = 'src/Spaces/' . $space . '/' . $folder . '/' . $class . '.php';
+        return $this->create('src/Spaces/' . $space . '/' . $folder . '/' . $class . '.php', $body);
+    }
+
+    public function exists(string $relative): bool
+    {
+        return is_file($this->project->path($relative));
+    }
+
+    /** Creates a file at a path relative to the project and returns that path. */
+    public function create(string $relative, string $body): string
+    {
         $path = $this->project->path($relative);
         if (is_file($path)) {
             throw new RuntimeException($relative . ' already exists.');

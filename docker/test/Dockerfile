@@ -40,6 +40,29 @@ WORKDIR /app/packages/${PACKAGE}
 RUN --mount=type=cache,target=/root/.composer/cache composer install --no-progress
 CMD ["composer", "test"]
 
+# icphp/infrastructure: its seed ledgers run against real Postgres, MySQL and MongoDB, so it needs their drivers.
+FROM package-base AS infrastructure-base
+RUN apk add --no-cache libpq \
+    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS postgresql-dev openssl-dev \
+    && docker-php-ext-install pdo_pgsql pdo_mysql \
+    && pecl install mongodb \
+    && docker-php-ext-enable mongodb \
+    && apk del .build-deps
+
+FROM infrastructure-base AS infrastructure-dev
+CMD ["sleep", "infinity"]
+
+FROM infrastructure-base AS infrastructure
+COPY packages/ /app/packages/
+WORKDIR /app/packages/infrastructure
+RUN --mount=type=cache,target=/root/.composer/cache composer install --no-progress
+CMD ["composer", "test"]
+
+# The installer's seed e2e: generates apps against this checkout and runs them on real databases.
+FROM infrastructure-base AS installer-e2e
+COPY packages/ /app/packages/
+CMD ["sh", "/app/packages/installer/tests/e2e/seeds.sh"]
+
 # icphp/framework, the root package users install: manifest in sync, valid, and installable into a scratch app.
 FROM base AS framework
 WORKDIR /src
@@ -82,15 +105,30 @@ ENV ICPHP_PUBLIC_DIR=/app/out ASTRO_TELEMETRY_DISABLED=1
 FROM ui AS ui-test
 CMD ["npm", "test"]
 
-FROM ui AS ui-build
-RUN npm run build
+# Builds the front end the way an app does: Astro calls #[Reads] actions on the running PHP app while it builds.
+# Node is copied from its image into the PHP one so the app and the build share a container.
+FROM package-base AS e2e-ui-build
+RUN apk add --no-cache libstdc++
+COPY --from=node:24-alpine /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:24-alpine /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
+COPY packages/ /app/packages/
+COPY --from=ui /app/packages/client/ /app/packages/client/
+COPY --from=ui /app/packages/ui/ /app/packages/ui/
+WORKDIR /app/packages/e2e
+RUN --mount=type=cache,target=/root/.composer/cache composer install --no-progress --no-dev
+WORKDIR /app/packages/ui
+ENV ICPHP_API=http://127.0.0.1:8099 ICPHP_PUBLIC_DIR=/app/out ASTRO_TELEMETRY_DISABLED=1
+RUN php -S 127.0.0.1:8099 -t /app/packages/e2e/public /app/packages/e2e/public/index.php >/dev/null 2>&1 & \
+    for i in $(seq 30); do wget -q -O /dev/null "$ICPHP_API/openapi.json" && break; sleep 1; done; \
+    npm run build
 
 # The e2e app serving the built front end, for the browser tests.
 FROM package-base AS e2e-app
 COPY packages/ /app/packages/
 WORKDIR /app/packages/e2e
 RUN --mount=type=cache,target=/root/.composer/cache composer install --no-progress --no-dev
-COPY --from=ui-build /app/out/ ./public/
+COPY --from=e2e-ui-build /app/out/ ./public/
 EXPOSE 8099
 CMD ["php", "-S", "0.0.0.0:8099", "-t", "public", "public/index.php"]
 

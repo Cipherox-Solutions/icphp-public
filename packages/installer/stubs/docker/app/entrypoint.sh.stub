@@ -19,6 +19,22 @@ wait_for() {
     done
 }
 
+{{#if worker}}
+# The CPUs this container may use: its CPU set (nproc), capped by a cgroup v2 quota such as `cpus: 2`.
+usable_cpus() {
+    local cpus quota period
+    cpus="$(nproc)"
+    if [ -r /sys/fs/cgroup/cpu.max ]; then
+        read -r quota period < /sys/fs/cgroup/cpu.max
+        if [ "$quota" != "max" ]; then
+            quota=$(((quota + period - 1) / period))
+            if [ "$quota" -lt "$cpus" ]; then cpus="$quota"; fi
+        fi
+    fi
+    echo "$cpus"
+}
+
+{{/if}}
 {{#if postgres}}
 wait_for postgres "${DB_HOST:-postgres}" "${DB_PORT:-5432}"
 {{/if}}
@@ -43,7 +59,14 @@ fi
 
 case "$ROLE" in
     web)
+{{#if worker}}
+        # Two workers per usable CPU: DB-bound requests wait on I/O, so a CPU serves two (bench/run.sh in icphp).
+        export FRANKENPHP_WORKERS="${FRANKENPHP_WORKERS:-$((2 * $(usable_cpus)))}"
+        export FRANKENPHP_THREADS="${FRANKENPHP_THREADS:-$FRANKENPHP_WORKERS}"
+        log "role=web: FrankenPHP on :8000, ${FRANKENPHP_WORKERS} workers"
+{{#else}}
         log "role=web: FrankenPHP on :8000"
+{{/if}}
         exec frankenphp run --config /etc/frankenphp/Caddyfile
         ;;
 {{#if jobs}}

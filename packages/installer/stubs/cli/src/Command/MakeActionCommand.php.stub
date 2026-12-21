@@ -14,7 +14,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /** An action is the one place a use case lives; every surface calls it. */
-#[AsCommand(name: 'make:action', description: 'Create an action and its input DTO in a space')]
+#[AsCommand(name: 'make:action', description: 'Create an action and its input DTO in a space, and the space\'s manifest when it is new')]
 final class MakeActionCommand extends Command
 {
     private readonly Scaffold $scaffold;
@@ -52,6 +52,14 @@ final class MakeActionCommand extends Command
             . "#[Action]\n#[Space('{$slug}')]\n{$access}#[Expose(All::class)]\n"
             . "final readonly class {$class}\n{\n    public function __invoke({$class}Request \$request): void\n    {\n        assert(\$request->id !== '');\n    }\n}\n";
 
+        // A new space gets its manifest; list the spaces it uses there with #[DependsOn('other')].
+        $manifest = 'src/Spaces/' . $space . '/' . $space . 'Space.php';
+        if (!$this->scaffold->exists($manifest)) {
+            $body = $this->scaffold->header($namespace)
+                . "use Icphp\\Core\\Attribute\\SpaceManifest;\n\n"
+                . "#[SpaceManifest('{$slug}')]\nfinal class {$space}Space {}\n";
+            $output->writeln('<info>Created ' . $this->scaffold->create($manifest, $body) . '</info>');
+        }
         $output->writeln('<info>Created ' . $this->scaffold->write($space, 'Dto', $class . 'Request', $request) . '</info>');
         $output->writeln('<info>Created ' . $this->scaffold->write($space, 'Actions', $class, $action) . '</info>');
 

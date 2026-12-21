@@ -49,6 +49,11 @@ services:
             spacesSegment: %icphp.spacesSegment%
             surfacesSegment: %icphp.surfacesSegment%
         tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\UndeclaredSpaceDependencyRule
+        arguments:
+            spacesSegment: %icphp.spacesSegment%
+        tags: [phpstan.rules.rule]
 
     -
         class: Icphp\Core\PHPStan\Throws\MethodThrowTypeExtension
@@ -61,3 +66,35 @@ services:
         tags: [phpstan.dynamicFunctionThrowTypeExtension]
     - Icphp\Core\PHPStan\Throws\MissingMethodThrowsRule
     - Icphp\Core\PHPStan\Throws\MissingFunctionThrowsRule
+
+    # No globals, no static state, no magic, enums over constant sets, DTOs over string-keyed arrays,
+    # and the #[Immutable] / #[Pure] attributes.
+    -
+        class: Icphp\Core\PHPStan\Rules\GlobalStateRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\ComposerAutoloadVisitor
+        tags: [phpstan.parser.richParserNodeVisitor]
+    -
+        class: Icphp\Core\PHPStan\Rules\MagicMethodRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\ConstantValueSetRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\ConstantMatchRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\StringKeyedArrayRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\ImmutableRule
+        tags: [phpstan.rules.rule]
+    - Icphp\Core\PHPStan\ImmutableTypes
+    -
+        class: Icphp\Core\PHPStan\Rules\PureMethodRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\PureFunctionRule
+        tags: [phpstan.rules.rule]
+    - Icphp\Core\PHPStan\PureCheck

@@ -11,7 +11,7 @@ declare(strict_types=1);
  *   php tools/framework.php check   fails when composer.json is out of date
  */
 
-const PACKAGES = ['core', 'actions', 'rest', 'cli', 'mcp', 'jobs', 'client', 'installer'];
+const PACKAGES = ['core', 'actions', 'rest', 'cli', 'mcp', 'jobs', 'client', 'infrastructure', 'installer'];
 // PHP extensions only some modules need: a requirement would block every other app, so they are suggested.
 const SUGGESTED_EXTENSIONS = ['ext-redis' => 'Redis queues for icphp/jobs.', 'ext-pcntl' => 'Job timeouts in icphp/jobs.'];
 

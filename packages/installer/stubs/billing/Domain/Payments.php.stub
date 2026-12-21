@@ -8,4 +8,6 @@ namespace {{namespace}}\Spaces\Billing\Domain;
 interface Payments
 {
     public function find(PaymentId $id): ?Payment;
+
+    public function add(Payment $payment): void;
 }

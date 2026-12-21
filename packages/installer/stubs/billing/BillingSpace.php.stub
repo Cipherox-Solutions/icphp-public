@@ -1,0 +1,11 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing;
+
+use Icphp\Core\Attribute\SpaceManifest;
+
+/** The billing space. Add #[DependsOn('accounts')] for each space its code uses; PHPStan checks the list. */
+#[SpaceManifest('billing')]
+final class BillingSpace {}

@@ -12,6 +12,8 @@ parameters:
     reportPossiblyNonexistentGeneralArrayOffset: true
     reportPossiblyNonexistentConstantArrayOffset: true
     reportAnyTypeWideningInVarTag: true
+    # Reading or writing an undeclared property is an error, also on classes that would allow it.
+    checkDynamicProperties: true
 
     icphp:
         checkedExceptions: true

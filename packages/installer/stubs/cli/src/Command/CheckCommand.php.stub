@@ -12,7 +12,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
-/** Every gate CI runs, read-only: generated types up to date, static analysis, rector dry run, code style. */
+/** Every gate CI runs, read-only: generated types up to date, static analysis, warnings, rector dry run, code style. */
 #[AsCommand(name: 'check', description: 'Run static analysis and style checks (read-only)')]
 final class CheckCommand extends Command
 {
@@ -29,6 +29,8 @@ final class CheckCommand extends Command
             new Tool('phpstan', [$this->project->cliBinary('phpstan'), 'analyse', '--memory-limit=1G', '--no-progress'], $root),
             new Tool('rector', [$this->project->cliBinary('rector'), 'process', '--dry-run', '--no-progress-bar'], $root),
             new Tool('phpcs', [$this->project->cliBinary('phpcs'), '-q'], $root),
+            // Advisory: prints icphp.failureReturn and icphp.discardedResult, never fails the run.
+            (new CoreBridge($this->project))->tool('warnings', 'warnings', '--phpstan=.cli/vendor/bin/phpstan'),
 {{#if ui}}
             new Tool('client', ['bin/console', 'client:generate', 'frontend/src/client.ts', '--check'], $root),
 {{/if}}

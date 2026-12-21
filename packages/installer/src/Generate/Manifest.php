@@ -16,6 +16,8 @@ final class Manifest
             // Root
             new FileSpec('.gitignore', 'root/gitignore'),
             new FileSpec('README.md', 'root/README.md', kind: FileKind::Seed),
+            new FileSpec('AGENTS.md', 'root/AGENTS.md'),
+            new FileSpec('CLAUDE.md', 'root/CLAUDE.md', kind: FileKind::Seed),
             new FileSpec('phpstan.neon', 'root/phpstan.neon'),
             new FileSpec('icphp.php', 'root/icphp.php', kind: FileKind::Seed),
             new FileSpec('rector.php', 'root/rector.php'),
@@ -25,9 +27,9 @@ final class Manifest
             new FileSpec('{{name}}', 'launcher/launcher.sh', executable: true),
             new FileSpec('{{name}}.bat', 'launcher/launcher.bat'),
             new FileSpec('infra/README.md', 'infra/README.md', kind: FileKind::Seed),
-            new FileSpec('config/.gitkeep', null, 'noConfig', FileKind::Seed),
+            new FileSpec('config/spaces.php', 'config/spaces.php', kind: FileKind::Seed),
             new FileSpec('migrations/.gitkeep', null, 'database', FileKind::Seed),
-            new FileSpec('migrations/Version20260101000000.php', 'database/Migration.php', 'migrations', FileKind::Seed),
+            new FileSpec('migrations/Billing/Version20260101000000.php', 'database/Migration.php', 'migrations', FileKind::Seed),
 
             // Repo CLI
             new FileSpec('.cli/.gitignore', 'cli/gitignore'),
@@ -47,6 +49,7 @@ final class Manifest
             new FileSpec('.cli/src/Scaffold.php', 'cli/src/Scaffold.php'),
 
             // Example space: Billing
+            new FileSpec("$billing/BillingSpace.php", 'billing/BillingSpace.php', kind: FileKind::Seed),
             new FileSpec("$billing/Domain/Money.php", 'billing/Domain/Money.php', kind: FileKind::Seed),
             new FileSpec("$billing/Domain/PaymentId.php", 'billing/Domain/PaymentId.php', kind: FileKind::Seed),
             new FileSpec("$billing/Domain/Payment.php", 'billing/Domain/Payment.php', kind: FileKind::Seed),
@@ -62,6 +65,8 @@ final class Manifest
             new FileSpec('src/Surfaces/Ui/.gitkeep', null, 'runtime', FileKind::Seed),
             new FileSpec('src/Infrastructure/Http/Kernel.php', 'infrastructure/Http/Kernel.php', 'runtime'),
             new FileSpec('src/Infrastructure/App.php', 'infrastructure/App.php', 'actions'),
+            new FileSpec('src/Infrastructure/AppSpaces.php', 'infrastructure/AppSpaces.php'),
+            new FileSpec('src/Infrastructure/Database/SpaceMigrations.php', 'infrastructure/Database/SpaceMigrations.php', 'migrations'),
             new FileSpec('src/Infrastructure/Jobs/DoctrineQueues.php', 'infrastructure/Jobs/DoctrineQueues.php', 'jobsDatabase', FileKind::Seed),
 
             // Front end: Astro + Vue, built into public/. Copied as they are; only package.json is rendered.
@@ -84,7 +89,7 @@ final class Manifest
             new FileSpec('bin/mcp', 'entry/mcp', 'mcp', executable: true),
             new FileSpec('config/doctrine.php', 'config/doctrine.php', 'doctrine || dbal', FileKind::Seed),
             new FileSpec('config/phpstan-doctrine.php', 'database/phpstan-doctrine.php', 'doctrine', FileKind::Seed),
-            new FileSpec('src/Infrastructure/Database/ConnectionFactory.php', 'infrastructure/Database/ConnectionFactory.php', 'doctrine || dbal', FileKind::Seed),
+            new FileSpec('src/Infrastructure/Database/ConnectionFactory.php', 'infrastructure/Database/ConnectionFactory.php', 'doctrine || dbal || jobsDatabase', FileKind::Seed),
             new FileSpec('src/Infrastructure/Database/EntityManagerFactory.php', 'infrastructure/Database/EntityManagerFactory.php', 'doctrine', FileKind::Seed),
             new FileSpec('src/Spaces/Billing/Persistence/PaymentRecord.php', 'database/PaymentRecord.php', 'doctrine', FileKind::Seed),
             new FileSpec('src/Infrastructure/Billing/DoctrinePayments.php', 'database/DoctrinePayments.php', 'doctrine', FileKind::Seed),
@@ -120,6 +125,14 @@ final class Manifest
             new FileSpec('docker/app/php.ini', 'docker/app/php.ini', 'docker'),
             new FileSpec('docker/app/entrypoint.sh', 'docker/app/entrypoint.sh', 'docker', executable: true),
             new FileSpec('docker/postgres/init/01-init.sql', 'docker/postgres/01-init.sql', 'docker && postgres', FileKind::Seed),
+
+            // Seeders and integrations (icphp/infrastructure)
+            new FileSpec("$billing/Seeds/ReferencePayment.php", 'seeds/ReferencePayment.php', 'seeds', FileKind::Seed),
+            new FileSpec("$billing/Seeds/SamplePayments.php", 'seeds/SamplePayments.php', 'seeds', FileKind::Seed),
+            new FileSpec('src/Infrastructure/AppSeeds.php', 'seeds/AppSeeds.php', 'seeds', FileKind::Seed),
+            new FileSpec('src/Infrastructure/AppIntegrations.php', 'integrations/AppIntegrations.php', 'integrations', FileKind::Seed),
+            new FileSpec('src/Infrastructure/Mail/MailSettings.php', 'integrations/MailSettings.php', 'integrations', FileKind::Seed),
+            new FileSpec('src/Infrastructure/Mail/MailIntegration.php', 'integrations/MailIntegration.php', 'integrations', FileKind::Seed),
         ];
     }
 }

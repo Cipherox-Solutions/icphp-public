@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure\Database;
+
+use Doctrine\Migrations\Configuration\Migration\ConfigurationArray;
+use Doctrine\Migrations\Configuration\Migration\ConfigurationLoader;
+use Doctrine\Migrations\Version\Comparator;
+use Doctrine\Migrations\Version\Version;
+use Icphp\Core\Space\SpaceName;
+use Icphp\Core\Space\SpaceRegistry;
+use Icphp\Core\StringList;
+
+/**
+ * Each space keeps its migrations in migrations/<Space>/, namespace {{namespace}}\Migrations\<Space>.
+ * They run space by space in dependency order, so a space's tables exist before the spaces that use them.
+ */
+final readonly class SpaceMigrations implements Comparator
+{
+    private const string NAMESPACE = '{{namespace}}\Migrations';
+
+    private function __construct(private StringList $namespaces, private string $directory) {}
+
+    public static function of(SpaceRegistry $spaces, string $directory): self
+    {
+        $entries = scandir($directory);
+        if ($entries === false) {
+            throw new \LogicException(sprintf('Cannot read the migrations directory %s.', $directory));
+        }
+        foreach ($entries as $entry) {
+            if (in_array($entry, ['.', '..', '.gitkeep'], true)) {
+                continue;
+            }
+            if (!is_dir($directory . '/' . $entry)) {
+                throw new \LogicException(sprintf('migrations/%s is outside a space: move it to migrations/<Space>/ and its namespace to %s\<Space>.', $entry, self::NAMESPACE));
+            }
+            $name = SpaceName::fromFolder($entry);
+            if (!$spaces->has($name) || $spaces->get($name)->folder !== $entry) {
+                throw new \LogicException(sprintf('migrations/%s matches no space in src/Spaces.', $entry));
+            }
+        }
+        $namespaces = new StringList();
+        foreach ($spaces->ordered() as $space) {
+            if (is_dir($directory . '/' . $space->folder)) {
+                $namespaces = $namespaces->with(self::NAMESPACE . '\\' . $space->folder);
+            }
+        }
+
+        return new self($namespaces, $directory);
+    }
+
+    /** config/migrations.php with one migrations path per enabled space. */
+    public function configuration(string $configFile): ConfigurationLoader
+    {
+        $config = require $configFile;
+        if (!is_array($config)) {
+            throw new \LogicException(sprintf('%s must return an array.', $configFile));
+        }
+        if (array_key_exists('migrations_paths', $config)) {
+            throw new \LogicException(sprintf('%s sets "migrations_paths"; remove it: each space keeps its migrations in migrations/<Space>/.', $configFile));
+        }
+        $settings = [];
+        foreach ($config as $key => $value) {
+            if (!is_string($key)) {
+                throw new \LogicException(sprintf('%s must return an array keyed by setting name.', $configFile));
+            }
+            $settings[$key] = $value;
+        }
+        $paths = [];
+        foreach ($this->namespaces as $namespace) {
+            $paths[$namespace] = $this->directory . '/' . substr($namespace, strlen(self::NAMESPACE) + 1);
+        }
+        $settings['migrations_paths'] = $paths;
+
+        return new ConfigurationArray($settings);
+    }
+
+    public function compare(Version $a, Version $b): int
+    {
+        return [$this->position($a), (string) $a] <=> [$this->position($b), (string) $b];
+    }
+
+    /** A migration of a space that is off now (already run, still in the database) sorts after every enabled space. */
+    private function position(Version $version): int
+    {
+        $class = (string) $version;
+        $separator = strrpos($class, '\\');
+        if ($separator === false) {
+            return $this->namespaces->count();
+        }
+        $position = array_search(substr($class, 0, $separator), $this->namespaces->toArray(), true);
+        if (!is_int($position)) {
+            return $this->namespaces->count();
+        }
+
+        return $position;
+    }
+}

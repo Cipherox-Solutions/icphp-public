@@ -96,6 +96,122 @@ final class RectorFixerTest extends TestCase
         self::assertStringContainsString("final class Counter\n{\n    private int \$count;", $this->project->read('src/Counter.php'));
     }
 
+    public function testAddsProvableNativeTypesWithoutDocblocks(): void
+    {
+        $file = $this->project->write('src/Prices.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace App;
+
+            final readonly class Prices
+            {
+                public function __construct(private int $base)
+                {
+                }
+
+                public function base()
+                {
+                    return $this->base;
+                }
+
+                public function label(bool $sale)
+                {
+                    if ($sale) {
+                        return 'sale';
+                    }
+
+                    return 'full';
+                }
+
+                public function isCheap()
+                {
+                    return $this->base < 10;
+                }
+
+                public function copy()
+                {
+                    return new self($this->base);
+                }
+
+                public function log(string $line)
+                {
+                    echo $line;
+                }
+
+                public function mapper()
+                {
+                    return array_map(fn (int $value) => $value * 2, [$this->base]);
+                }
+            }
+            PHP);
+
+        $this->fixer()->fix($file);
+
+        $fixed = $this->project->read('src/Prices.php');
+        self::assertStringContainsString('public function base(): int', $fixed);
+        self::assertStringContainsString('public function label(bool $sale): string', $fixed);
+        self::assertStringContainsString('public function isCheap(): bool', $fixed);
+        self::assertStringContainsString('public function copy(): self', $fixed);
+        self::assertStringContainsString('public function log(string $line): void', $fixed);
+        self::assertStringContainsString('public function mapper(): array', $fixed);
+        self::assertStringContainsString('fn (int $value): int => $value * 2', $fixed);
+        self::assertStringNotContainsString('/**', $fixed);
+    }
+
+    public function testLeavesReturnTypesOfOverridableMethodsAlone(): void
+    {
+        $file = $this->project->write('src/Base.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace App;
+
+            use Icphp\Core\Attribute\Open;
+
+            #[Open]
+            class Base
+            {
+                public function hook()
+                {
+                }
+
+                public function size()
+                {
+                    return 1;
+                }
+            }
+            PHP);
+        $this->project->write('src/Child.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace App;
+
+            final class Child extends Base
+            {
+                public function hook()
+                {
+                    return 5;
+                }
+
+                public function size()
+                {
+                    return 'many';
+                }
+            }
+            PHP);
+
+        $this->fixer()->fix($file);
+
+        $fixed = $this->project->read('src/Base.php');
+        self::assertStringContainsString("public function hook()\n", $fixed);
+        self::assertStringContainsString("public function size()\n", $fixed);
+    }
+
     private function fixer(): RectorFixer
     {
         $config = Config::load($this->project->root);

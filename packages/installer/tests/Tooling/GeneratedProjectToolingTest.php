@@ -55,6 +55,52 @@ final class GeneratedProjectToolingTest extends TestCase
         }
     }
 
+    /**
+     * The preset bans ternaries (ergebnis.noTernary) in src/, so generated code there must not use them either,
+     * or `check` fails on a fresh project.
+     *
+     * @param array<string, string|bool> $options
+     */
+    #[Test]
+    #[DataProvider('kitsWithEveryStore')]
+    public function appSourcesUseNoTernary(array $options): void
+    {
+        $this->workspace->newProject($options);
+        // A `?` right after an expression is a ternary; a nullable parameter (`#[Attr] ?Type $x`) is not.
+        $expressionEnds = [T_VARIABLE, T_STRING, T_CONSTANT_ENCAPSED_STRING, T_LNUMBER, T_DNUMBER, ')', ']'];
+        $names = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED];
+
+        foreach ($this->workspace->tree() as $file) {
+            if (!str_starts_with($file, 'src/') || !str_ends_with($file, '.php')) {
+                continue;
+            }
+            $tokens = array_values(array_filter(
+                \PhpToken::tokenize($this->workspace->read($file)),
+                static fn (\PhpToken $token): bool => !$token->isIgnorable(),
+            ));
+            foreach ($tokens as $i => $token) {
+                if ($token->text !== '?' || $i === 0 || !$tokens[$i - 1]->is($expressionEnds)) {
+                    continue;
+                }
+                $nullableParameter = ($tokens[$i + 1] ?? null)?->is($names) === true && ($tokens[$i + 2] ?? null)?->is(T_VARIABLE) === true;
+                if (!$nullableParameter) {
+                    self::fail(sprintf('%s: ternary in %s on line %d', json_encode($options), $file, $token->line));
+                }
+            }
+        }
+        $this->addToAssertionCount(1);
+    }
+
+    /** @return iterable<string, array{array<string, string|bool>}> */
+    public static function kitsWithEveryStore(): iterable
+    {
+        yield from self::kits();
+        yield 'full-cycle' => [['kit' => 'full', 'orm' => 'cycle', 'engine' => 'mysql']];
+        yield 'full-dbal-both' => [['kit' => 'full', 'database' => 'both', 'orm' => 'dbal']];
+        yield 'full-document' => [['kit' => 'full', 'database' => 'document']];
+        yield 'fpm-database-jobs' => [['kit' => 'custom', 'runtime' => 'fpm', 'jobs' => 'database', 'database' => 'relational', 'orm' => 'dbal', 'docker' => true, 'app-cli' => true, 'actions' => true, 'ui' => true]];
+    }
+
     /** @param array<string, string|bool> $options */
     #[Test]
     #[DataProvider('kits')]

@@ -24,4 +24,10 @@ final readonly class MongoPayments implements Payments
 
         return new Payment(new PaymentId($document->id()), new Money($document->amountCents()));
     }
+
+    public function add(Payment $payment): void
+    {
+        $this->documents->persist(new PaymentDocument($payment->id->value, $payment->amount->cents));
+        $this->documents->flush();
+    }
 }

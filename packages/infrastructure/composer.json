@@ -1,0 +1,59 @@
+{
+    "name": "icphp/infrastructure",
+    "description": "Ironclad PHP infrastructure: run-once seeders with contexts, and third-party integrations with typed settings.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": ["strict", "seeds", "seeders", "integrations", "settings", "valinor"],
+    "require": {
+        "php": ">=8.4",
+        "cuyz/valinor": "^2.0",
+        "icphp/core": "@dev",
+        "symfony/console": "^7.4 || ^8.0"
+    },
+    "require-dev": {
+        "cycle/database": "^2.11",
+        "doctrine/dbal": "^4.2",
+        "ergebnis/phpstan-rules": "^2.19",
+        "mongodb/mongodb": "^1.21 || ^2.0",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^12.0 || ^13.0",
+        "shipmonk/phpstan-rules": "^4.0"
+    },
+    "suggest": {
+        "doctrine/dbal": "The seed ledger for Doctrine ORM and DBAL projects (DbalSeedLedger).",
+        "cycle/database": "The seed ledger for Cycle ORM projects (CycleSeedLedger).",
+        "mongodb/mongodb": "The seed ledger for MongoDB and Doctrine MongoDB ODM projects (MongoSeedLedger)."
+    },
+    "repositories": [
+        {"type": "path", "url": "../core"}
+    ],
+    "autoload": {
+        "psr-4": {
+            "Icphp\\Infrastructure\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Icphp\\Infrastructure\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": [
+            "@phpunit",
+            "@phpstan",
+            "@types"
+        ],
+        "phpunit": "phpunit",
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+        "types": "icphp-core check"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {"php": "8.4.0"},
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        }
+    }
+}

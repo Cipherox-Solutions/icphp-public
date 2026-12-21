@@ -6,16 +6,21 @@ namespace {{namespace}}\Spaces\Billing\Persistence;
 
 use Cycle\Annotated\Annotation\Column;
 use Cycle\Annotated\Annotation\Entity;
+use Icphp\Core\Attribute\Open;
 
-/** The stored shape of a payment. Properties stay private; the space talks to Payment, not to this. */
+/**
+ * The stored shape of a payment. Properties stay private; the space talks to Payment, not to this.
+ * Open, and not a readonly class: Cycle loads entities through a generated subclass.
+ */
 #[Entity(table: 'payments')]
-final readonly class PaymentRecord
+#[Open]
+class PaymentRecord
 {
     public function __construct(
         #[Column(type: 'primary')]
-        private int $id,
+        private readonly int $id,
         #[Column(type: 'integer', name: 'amount_cents')]
-        private int $amountCents,
+        private readonly int $amountCents,
     ) {}
 
     public function id(): int

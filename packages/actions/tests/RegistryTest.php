@@ -15,6 +15,9 @@ use Icphp\Actions\Tests\Fixture\Billing\RefundPayment;
 use Icphp\Actions\Tests\Fixture\Billing\Unexposed;
 use Icphp\Actions\Tests\Fixture\TestSurface;
 use Icphp\Actions\UnknownAction;
+use Icphp\Core\Space\SpaceDefinition;
+use Icphp\Core\Space\SpaceDefinitionList;
+use Icphp\Core\Space\SpaceRegistry;
 use Icphp\Core\StringList;
 use PHPUnit\Framework\TestCase;
 
@@ -85,5 +88,29 @@ final class RegistryTest extends TestCase
         self::assertFalse(GrantedCaller::of('u1', 'bill.*')->can('billing.refund'));
         self::assertFalse(GrantedCaller::anonymous()->isAuthenticated());
         self::assertFalse(GrantedCaller::anonymous()->can('billing.refund'));
+    }
+
+    public function testForSpacesKeepsTheActionsOfEnabledSpaces(): void
+    {
+        $registry = ActionRegistry::fromClasses(new StringList(RefundPayment::class, ListPayments::class));
+        $spaces = new SpaceDefinitionList(self::space('billing'), self::space('reports'));
+
+        self::assertSame(2, $registry->forSpaces(SpaceRegistry::of($spaces))->all()->count());
+        self::assertSame(0, $registry->forSpaces(SpaceRegistry::of($spaces, new StringList('billing')))->all()->count());
+    }
+
+    public function testForSpacesRefusesAnActionInASpaceWithoutAManifest(): void
+    {
+        $registry = ActionRegistry::fromClasses(new StringList(RefundPayment::class));
+
+        $this->expectException(InvalidAction::class);
+        $this->expectExceptionMessage('its space "billing" has no manifest: add Spaces/Billing/BillingSpace.php with #[SpaceManifest(\'billing\')].');
+
+        $registry->forSpaces(SpaceRegistry::of(new SpaceDefinitionList(self::space('reports'))));
+    }
+
+    private static function space(string $name): SpaceDefinition
+    {
+        return new SpaceDefinition($name, 'Fixture\\Space', ucfirst($name), new StringList());
     }
 }

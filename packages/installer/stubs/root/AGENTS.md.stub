@@ -1,0 +1,151 @@
+# {{name}}: instructions for coding agents
+
+An Ironclad PHP project. A strict preset enforces the rules below: if `./{{name}} check` passes, the code follows them.
+Read this file first; it is the whole contract.
+
+## Done means check passes
+
+- Run `./{{name}} check` before you say a task is done. It must exit 0: generated types fresh, PHPStan max with the icphp rules, coding standard.
+- Run `./{{name}} fix` for formatting and Rector findings, then check again.
+- Never loosen `phpstan.neon`, add `@phpstan-ignore` or baselines, or edit generated files to make it pass. Fix the code.
+{{#if tests}}
+- Run `./{{name}} test`. New behaviour needs a test beside the existing ones in `tests/`.
+{{/if}}
+- Machine-readable failures: `.cli/vendor/bin/icphp-core check --format=json --phpstan=.cli/vendor/bin/phpstan` prints `{ok, count, diagnostics[{rule, source, file, line, message, hint}]}`. Every `rule` is in the table below.
+{{#if mcp}}
+- Over MCP: `php bin/mcp --dev` adds the tools `actions_list`, `permissions_list`, `spaces_list` and `check` (the same JSON report) to the action tools.
+{{/if}}
+
+## Rules
+
+- `declare(strict_types=1);` in every file. Classes are `final`; DTOs are `final readonly`.
+- No arrays in a public signature, no `array` in a property, no type docblocks (`@param`, `@return`, `@var`). Use a DTO, or a collection written as the type name: `OrderList`, `OrderMap`.
+- Generated types (`<X>List`, `<X>Map`, `<X>Result`) are never written by hand: use the name in code, then run `./{{name}} generate`.
+- Expected failures are values: return `<X>Result` (`XResult::ok($value)`, `XResult::err(XError::Case)`) and check `isOk()` / `isErr()` before reading. Unexpected ones throw, declared with `#[Throws(X::class)]`.
+- No `null` or `false` as a failure signal, no `[$value, $error]` tuples, no globals, no mutable statics, no magic methods, no dynamic properties.
+- Input from outside (request, env, decoded JSON) is parsed into a DTO at the boundary before it is used.
+- A space (`src/Spaces/<Name>`) never imports another space it did not declare, and never imports `src/Surfaces`.
+- Comments are rare and short; code says what it does. No dead code.
+{{#if identityMap}}
+- Never keep an entity between requests, tool calls or jobs: `App::endRequest()` clears the entity map after each one, so a held entity goes stale. Hold ids and load again.
+{{/if}}
+
+## Rule ids
+
+| Rule | Fix |
+|---|---|
+| `icphp.staleGenerated` | Run `icphp-core generate` (or `./{{name}} generate`) and commit the generated files; never edit them by hand. |
+| `icphp.actionWithoutAccess` | Add #[Permission('<space>.<action>')] or #[PublicAccess] to the action; an action with neither is refused everywhere. |
+| `icphp.arrayInPublicApi` | Replace the array with a DTO, or a generated <X>List / <X>Map; arrays stay inside a method body. |
+| `icphp.classNotFinal` | Make the class final, or abstract; mark it #[Open] only when it must be extended. |
+| `icphp.constantValueSet` | Replace the set of constants with a backed enum. |
+| `icphp.discardedResult` | Check the Result with isOk() or isErr() before using it, or return it to the caller. |
+| `icphp.dtoNotFinalReadonly` | Declare the DTO as `final readonly class` with public promoted constructor properties. |
+| `icphp.dynamicProperties` | Declare the property on the class; dynamic properties are not allowed. |
+| `icphp.failureReturn` | Return a Result<T, E> (or throw a checked exception) instead of false or null for failure. |
+| `icphp.globalVariable` | Pass the value in as a constructor or method argument; no globals. |
+| `icphp.impure` | Remove the side effect or the hidden input (I/O, time, randomness, static state), or drop #[Pure]. |
+| `icphp.magicMethod` | Write an explicit method; __get, __set, __call and the like are not allowed. |
+| `icphp.missingThrows` | Declare the checked exception with #[Throws(X::class)] on the function, or catch it. |
+| `icphp.mutableStatic` | Make it an instance property of a service, or a class constant; no mutable static state. |
+| `icphp.notImmutable` | Make every property of the #[Immutable] type readonly and of an immutable type. |
+| `icphp.nullableFailure` | Return a Result<T, E> instead of null to signal failure. |
+| `icphp.serviceState` | Keep no per-request state on a service: pass it through the call, or return it. |
+| `icphp.spacesDependOnSurfaces` | A space never imports src/Surfaces; move the logic into the space and let the surface call it. |
+| `icphp.stringKeyedArray` | Replace the string-keyed array with a DTO. |
+| `icphp.tupleReturn` | Return a Result<T, E> instead of a [$value, $error] tuple. |
+| `icphp.typeDocblock` | Delete the @param/@return/@var type docblock: native types and generated <X>List/<X>Map say it. |
+| `icphp.undeclaredSpaceDependency` | Add #[DependsOn('<other-space>')] to this space's manifest, or stop using the other space. |
+| `icphp.unmappedInput` | Parse outside input (request, env, decoded JSON) into a DTO with Valinor at the boundary before using it. |
+
+`./{{name}} check` prints the same rule in the message; the `hint` field of the JSON report is the fix above.
+
+{{#if actions}}
+## Add an action
+
+1. `./{{name}} make:action CancelOrder --space=Orders` creates `src/Spaces/Orders/` (the manifest, if new), `Dto/CancelOrderRequest.php` (one placeholder field, `string $id`) and `Actions/CancelOrder.php` (a placeholder `void` body) with the permission `orders.cancel-order`. Add `--public` for an action anyone may call. Both files are yours to rewrite.
+2. Give the request DTO its real fields (`final readonly`, promoted public constructor properties, native types only).
+3. Name the outcome, not the action: a `Dto/Cancellation` value (what a successful call returns) and `Errors/CancellationError`, a string-backed enum with one case per expected failure (`#[Status(404)]` on a case sets the HTTP status). The return type `CancellationResult` is generated from them, like `RefundResult` from `Refund` and `RefundError`.
+4. Change `__invoke` to `__invoke(CancelOrderRequest $request): CancellationResult` and return `CancellationResult::ok(new Cancellation(...))` or `::err(CancellationError::UnknownOrder)`; a read-only action is also `#[Reads]`.
+5. Keep `#[Action]`, `#[Space('orders')]`, exactly one of `#[Permission('orders.cancel-order')]` or `#[PublicAccess]`, and `#[Expose(All::class)]`.
+6. The value and error live in other folders than the action, so register the pair in `icphp.php` under `types`: `'{{namespace}}\Spaces\Orders\Actions\CancellationResult' => ['value' => {{namespace}}\Spaces\Orders\Dto\Cancellation::class, 'error' => {{namespace}}\Spaces\Orders\Errors\CancellationError::class]`. Then run `./{{name}} generate` to write `CancellationResult`, and `./{{name}} check`.
+{{#if tests}}
+7. Test it like `tests/Billing/RefundPaymentTest.php`: call the action with a DTO, assert `isOk()` / the error case.
+{{/if}}
+
+The action is now on every surface at once; the REST, CLI and MCP adapters hold no logic. A caller needs the permission: `php bin/console permissions:list --format=json` lists every permission and the public actions.
+
+## Add a space
+
+A space is a folder under `src/Spaces` with one manifest, `<Name>Space.php`, carrying `#[SpaceManifest('kebab-name')]` (the folder name in kebab-case). `make:action` creates it. Add `#[DependsOn('other-space')]` for each space its code uses. `config/spaces.php` returns `['disabled' => [...]]` to switch spaces off.
+
+## Add a surface
+
+A surface (HTTP, CLI, MCP, queue, a UI) only translates: it implements `Icphp\Actions\Surface`, lives in `src/Surfaces/<Name>`, and runs actions through the shared `Pipeline`, which owns permissions, validation and errors. Never put logic there, and no space imports it. Actions opt in with `#[Expose(...)]`.
+{{/if}}
+{{#if seeds}}
+## Add a seed
+
+A seeder is a class with `#[Seed('<space>', '<name>')]` (add `context: 'sample'` for sample data) implementing `Icphp\Infrastructure\Seeds\Seeder`, listed in `src/Infrastructure/AppSeeds.php`. It runs once and is recorded in the `icphp_seeds` ledger; make it safe to re-run, since MongoDB has no transaction. Run it with `php bin/console seed`.
+
+{{/if}}
+{{#if integrations}}
+## Add an integration
+
+An outside service is an `Integration` subclass with a settings DTO mapped from `<PREFIX>*` environment variables (see `src/Infrastructure/Mail`), listed in `src/Infrastructure/AppIntegrations.php`. Mark secrets `#[\SensitiveParameter]`; never write a value into code or a message. `php bin/console integrations:list` shows which are configured, missing or invalid.
+
+{{/if}}
+{{#if !actions}}
+## Add code
+
+Put code in a space, `src/Spaces/<Name>`. `./{{name}} make:dto Invoice --space=Billing` creates a DTO; `./{{name}} make:command Deploy` a repo CLI command.
+{{/if}}
+
+## Commands
+
+```
+./{{name}} check                       every rule; must pass
+./{{name}} fix                         formatter and Rector
+./{{name}} generate                    write every <X>List, <X>Map and <X>Result the code names
+./{{name}} watch                       generate on save
+./{{name}} make:dto Invoice --space=Billing
+./{{name}} make:command Deploy
+{{#if actions}}
+./{{name}} make:action RefundPayment --space=Billing [--public]
+{{/if}}
+{{#if tests}}
+./{{name}} test
+{{/if}}
+{{#if appCli}}
+{{#if actions}}
+php bin/console list                   the app's commands, one per action exposed to the CLI
+{{#else}}
+php bin/console list                   the app's own commands
+{{/if}}
+{{#if actions}}
+php bin/console permissions:list --format=json
+{{/if}}
+{{#if seeds}}
+php bin/console seed [--context=sample] [--dry-run]
+php bin/console seed:status
+{{/if}}
+{{#if integrations}}
+php bin/console integrations:list      fails when an integration's env settings are invalid
+{{/if}}
+{{/if}}
+{{#if mcp}}
+php bin/mcp --dev                      MCP server with the dev tools
+{{/if}}
+```
+{{#if ui}}
+
+## Front end
+
+`frontend/` is generated against the actions: `php bin/console client:generate frontend/src/client.ts` (or `./{{name}} generate`) after an action changes, and `cd frontend && npm test` for types, lint and build.
+{{/if}}
+{{#if docker}}
+
+## Docker
+
+`docker compose up` runs the app with the source mounted. Run tests and `check` through `./{{name}}`, which uses Docker when PHP is not installed.
+{{/if}}

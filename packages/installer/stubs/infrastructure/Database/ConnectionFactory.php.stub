@@ -4,13 +4,24 @@ declare(strict_types=1);
 
 namespace {{namespace}}\Infrastructure\Database;
 
+{{#if seeds}}
+use Doctrine\DBAL\Configuration;
+{{/if}}
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+{{#if seeds}}
+use Doctrine\DBAL\Schema\AbstractAsset;
+{{/if}}
+use Doctrine\DBAL\Tools\DsnParser;
+{{#if seeds}}
+use Icphp\Infrastructure\Seeds\Ledger\DbalSeedLedger;
+{{/if}}
 use InvalidArgumentException;
 
-/** Builds the DBAL connection from config/doctrine.php, which reads DATABASE_URL. */
+/** Builds the DBAL connection from a database URL. The connection opens on its first query, not here. */
 final readonly class ConnectionFactory
 {
+    /** Reads the URL from config/doctrine.php, which reads DATABASE_URL. */
     public static function fromConfig(string $file): Connection
     {
         $config = require $file;
@@ -18,6 +29,25 @@ final readonly class ConnectionFactory
             throw new InvalidArgumentException($file . ' must return an array with a string "url".');
         }
 
-        return DriverManager::getConnection(['url' => $config['url']]);
+        return self::fromUrl($config['url']);
+    }
+
+    /** DBAL 4 takes no `url` parameter; the parser turns it into parameters. `sqlite:///var/x.db` is relative to the working directory, `sqlite:////app/var/x.db` absolute. */
+    public static function fromUrl(#[\SensitiveParameter] string $url): Connection
+    {
+        $parser = new DsnParser(['postgresql' => 'pdo_pgsql', 'postgres' => 'pdo_pgsql', 'mysql' => 'pdo_mysql', 'mariadb' => 'pdo_mysql', 'sqlite' => 'pdo_sqlite']);
+
+{{#if seeds}}
+        // The seed ledger's table is not in the mapping: hide it from schema tools so a migration diff never drops it.
+        $configuration = new Configuration();
+        $configuration->setSchemaAssetsFilter(static fn(string|AbstractAsset $asset): bool => match (true) {
+            $asset instanceof AbstractAsset => $asset->getName() !== DbalSeedLedger::TABLE,
+            default => $asset !== DbalSeedLedger::TABLE,
+        });
+
+        return DriverManager::getConnection($parser->parse($url), $configuration);
+{{#else}}
+        return DriverManager::getConnection($parser->parse($url));
+{{/if}}
     }
 }

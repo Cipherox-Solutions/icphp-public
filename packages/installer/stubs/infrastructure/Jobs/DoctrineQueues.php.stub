@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace {{namespace}}\Infrastructure\Jobs;
 
-use Doctrine\DBAL\DriverManager;
+use {{namespace}}\Infrastructure\Database\ConnectionFactory;
 use Icphp\Jobs\QueueTransports;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\Connection;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineTransport;
@@ -19,7 +19,7 @@ final readonly class DoctrineQueues implements QueueTransports
     #[\Override]
     public function forQueue(string $queue): TransportInterface
     {
-        $dbal = DriverManager::getConnection(['url' => $this->databaseUrl]);
+        $dbal = ConnectionFactory::fromUrl($this->databaseUrl);
 
         return new DoctrineTransport(new Connection(['table_name' => 'messenger_messages', 'queue_name' => $queue], $dbal), new PhpSerializer());
     }

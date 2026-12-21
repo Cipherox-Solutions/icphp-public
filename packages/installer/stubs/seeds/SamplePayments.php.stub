@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Spaces\Billing\Seeds;
+
+use {{namespace}}\Spaces\Billing\Domain\Money;
+use {{namespace}}\Spaces\Billing\Domain\Payment;
+use {{namespace}}\Spaces\Billing\Domain\PaymentId;
+use {{namespace}}\Spaces\Billing\Domain\Payments;
+use Icphp\Infrastructure\Seeds\Attribute\Seed;
+use Icphp\Infrastructure\Seeds\Seeder;
+
+/** Sample data for development and demos, only with `bin/console seed --context=sample`. */
+#[Seed('billing', 'sample-payments', context: 'sample')]
+final readonly class SamplePayments implements Seeder
+{
+    public function __construct(private Payments $payments) {}
+
+    public function run(): void
+    {
+        foreach ([2 => 1500, 3 => 2500, 4 => 9900] as $id => $cents) {
+            $this->payments->add(new Payment(new PaymentId($id), new Money($cents)));
+        }
+    }
+}

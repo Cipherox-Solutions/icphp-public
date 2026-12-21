@@ -1,0 +1,24 @@
+# Ironclad PHP
+
+> A strict PHP preset: one install that enforces strict types, typed lists and maps, DTOs instead of associative arrays and explicit error handling, built on PHPStan at level max. Short name and CLI: `icphp`.
+
+Ironclad PHP (icphp) is a strict PHP preset. A generated app carries an AGENTS.md with the rules, the commands and how to add an action, a space or a surface; `./<app> check` must pass before a task is done.
+
+## Docs
+
+- [Ironclad PHP](https://github.com/Cipherox-Solutions/icphp-public/blob/main/README.md): A strict PHP preset: one install that enforces strict types, typed lists and maps, DTOs instead of associative arrays and explicit error handling, built on PHPStan at level max. Short name and CLI: `icphp`.
+- [icphp/actions](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/actions/README.md): One typed PHP function, exposed on many surfaces (REST, CLI, MCP, jobs) through one shared pipeline: permission check (deny by default), validation (Valinor), invoke, map the result or error. Requires PHP 8.4+ and `icphp/core`.
+- [icphp/cli](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/cli/README.md): The CLI surface of `icphp/actions`: every action exposed to `Icphp\Cli\Cli::class` becomes a symfony/console command named `<space>:<action>` (`billing:refund-payment`).
+- [icphp client](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/client/README.md): The typed TypeScript client of an icphp app, in two halves that ship from this folder
+- [icphp/core](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/core/README.md): The base of Ironclad PHP: the `Result` base class, the scalar collections, the attributes, the strict PHPStan rules and the `<X>List` / `<X>Map` / `<X>Result` generator with its watcher. Every other `icphp/*` package depends on it. Requires PHP 8.4+ (8.5 adds `#[\NoDiscard]` warnings).
+- [icphp e2e](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/e2e/README.md): A sample app with one action, `billing.refund-payment` (`src/Billing/RefundPayment.php`), exposed to every surface
+- [icphp/infrastructure](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/infrastructure/README.md): Run-once seeders with contexts, and third-party integrations with typed settings, for Ironclad PHP apps. The installer wires both into `bin/console` (`seed`, `seed:status`, `integrations:list`).
+- [icphp/installer](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/installer/README.md): The starter CLI of Ironclad PHP. Creates a project that already passes every rule, and adds modules later.
+- [icphp/jobs](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/jobs/README.md): The jobs surface of `icphp/actions`: an action exposed to `Icphp\Jobs\Job::class` runs in the background on Symfony Messenger, Redis (phpredis) by default.
+- [icphp/mcp](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/mcp/README.md): The MCP surface of `icphp/actions`: every action exposed to `Icphp\Mcp\Mcp::class` becomes an MCP tool named `<space>_<action>` (`billing_refund_payment`), built on php-mcp/server.
+- [icphp/rest](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/rest/README.md): The REST surface of `icphp/actions`: every action exposed to `Icphp\Rest\Rest::class` is a JSON route, and the same types give an OpenAPI 3.1 document.
+- [icphp front end](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/ui/README.md): The Astro + Vue template that `icphp add ui` copies into an app's `frontend/` folder. Pages are static HTML; Vue islands call the app's actions through the generated client.
+
+## Optional
+
+- [All the docs in one file](https://github.com/Cipherox-Solutions/icphp-public/blob/main/llms-full.txt): every README below, for loading in one go.

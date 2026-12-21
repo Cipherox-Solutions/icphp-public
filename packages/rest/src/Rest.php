@@ -16,7 +16,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
-use Symfony\Component\Routing\Matcher\UrlMatcher;
+use Symfony\Component\Routing\Matcher\CompiledUrlMatcher;
+use Symfony\Component\Routing\Matcher\Dumper\CompiledUrlMatcherDumper;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
@@ -30,6 +31,9 @@ final readonly class Rest implements Surface
     private const string ACTION = '_icphp_action';
 
     private RouteCollection $routes;
+
+    // Compiled once, so a long-lived worker never recompiles the routes; each request clones it with its own context.
+    private CompiledUrlMatcher $matcher;
 
     public function __construct(private ActionRegistry $registry, private Pipeline $pipeline, private string $prefix = '')
     {
@@ -45,6 +49,7 @@ final readonly class Rest implements Surface
             ));
         }
         $this->routes = $routes;
+        $this->matcher = new CompiledUrlMatcher(new CompiledUrlMatcherDumper($routes)->getCompiledRoutes(), new RequestContext());
     }
 
     #[\Override]
@@ -84,7 +89,8 @@ final readonly class Rest implements Surface
 
     private function outcome(Request $request, Caller $caller): Outcome
     {
-        $matcher = new UrlMatcher($this->routes, new RequestContext()->fromRequest($request));
+        $matcher = clone $this->matcher;
+        $matcher->setContext(new RequestContext()->fromRequest($request));
         try {
             $match = $matcher->match($request->getPathInfo());
         } catch (ResourceNotFoundException) {

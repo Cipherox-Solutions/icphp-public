@@ -47,7 +47,11 @@ if (!function_exists('frankenphp_handle_request')) {
 // FrankenPHP worker mode: boot once, then serve many requests from this process.
 $handler = static function () use ($kernel): void {
     $request = Request::createFromGlobals();
-    $kernel->handle($request)->send();
+    $response = $kernel->handle($request);
+    $response->send();
+{{#if rest && identityMap}}
+    $kernel->terminate($request, $response);
+{{/if}}
 };
 
 $maxRequests = (int) ($_SERVER['MAX_REQUESTS'] ?? 500);

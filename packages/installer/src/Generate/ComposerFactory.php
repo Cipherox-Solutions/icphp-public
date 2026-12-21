@@ -49,6 +49,8 @@ final readonly class ComposerFactory
         $manifest->requireDev('rector/rector', Versions::RECTOR);
         if ($options->appCli) {
             $manifest->require('symfony/console', Versions::SYMFONY);
+            // bin/console's seed and integrations:list commands.
+            $this->icphp($manifest, 'icphp/infrastructure', $this->sibling('icphp/infrastructure'));
         }
         if ($options->actions) {
             foreach ($this->surfacePackages() as $package) {

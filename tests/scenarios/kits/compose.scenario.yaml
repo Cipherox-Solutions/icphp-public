@@ -1,0 +1,5 @@
+# Layered over each generated compose.yaml by the scenarios: no published ports (requests go through
+# `docker compose exec`), so parallel runs never collide on the host.
+services:
+  app:
+    ports: !reset []

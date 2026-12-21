@@ -7,7 +7,8 @@
 #   prod  vendor + source baked in, no dev tools
 
 # ---------------------------------------------------------------- base -------
-FROM dunglas/frankenphp:1-php{{runtimePhp}} AS base
+ARG PHP_VERSION={{runtimePhp}}
+FROM dunglas/frankenphp:1-php${PHP_VERSION} AS base
 
 RUN install-php-extensions \
         intl \
@@ -40,6 +41,9 @@ WORKDIR /app
 
 RUN groupadd --gid 1000 app \
     && useradd --uid 1000 --gid app --shell /bin/bash --create-home app \
+{{#if sqlite}}
+    && mkdir -p /app/var/data \
+{{/if}}
     && chown -R app:app /app /data /config
 
 COPY --chmod=755 docker/app/entrypoint.sh /usr/local/bin/entrypoint

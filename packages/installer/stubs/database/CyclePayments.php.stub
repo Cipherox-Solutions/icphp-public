@@ -9,6 +9,7 @@ use {{namespace}}\Spaces\Billing\Domain\Payment;
 use {{namespace}}\Spaces\Billing\Domain\PaymentId;
 use {{namespace}}\Spaces\Billing\Domain\Payments;
 use {{namespace}}\Spaces\Billing\Persistence\PaymentRecord;
+use Cycle\ORM\EntityManager;
 use Cycle\ORM\ORMInterface;
 
 final readonly class CyclePayments implements Payments
@@ -23,5 +24,10 @@ final readonly class CyclePayments implements Payments
         }
 
         return new Payment(new PaymentId($record->id()), new Money($record->amountCents()));
+    }
+
+    public function add(Payment $payment): void
+    {
+        (new EntityManager($this->orm))->persist(new PaymentRecord($payment->id->value, $payment->amount->cents))->run();
     }
 }

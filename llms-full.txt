@@ -1,0 +1,897 @@
+# Ironclad PHP: full documentation
+
+Generated from the READMEs by tools/llms.php. Each section starts with its source file.
+
+---
+
+Source: README.md
+
+# Ironclad PHP
+
+A strict PHP preset: one install that enforces strict types, typed lists and maps, DTOs instead of associative arrays and
+explicit error handling, built on PHPStan at level max. Short name and CLI: `icphp`.
+
+- **Rules that hold.** PHPStan max plus strict extensions and custom rules: no arrays in public APIs, final readonly DTOs,
+  checked exceptions declared with `#[Throws]`, `Result` for expected failures.
+- **Generated types.** Name a class `InvoiceList` or `RefundResult` and the generator writes it; `check` fails on stale files.
+- **Actions on every surface.** One typed function with deny-by-default permissions, exposed over REST, the console, MCP
+  and Redis jobs.
+- **A typed front end.** An Astro + Vue template calls the actions through a generated TypeScript client.
+- **A starter CLI.** `icphp new` writes a project that already passes every rule, with Docker, a database and jobs if you
+  want them.
+
+Requires PHP 8.4+ and Composer 2.2+. Generated apps run in Docker (FrankenPHP).
+
+## Install
+
+Ironclad PHP is not on Packagist or npm. Composer installs it straight from this repository:
+
+```bash
+composer global config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
+composer global require icphp/framework:^0.2
+icphp new my-app --kit=full --ui
+```
+
+Make sure Composer's global `vendor/bin` is on your `PATH` (`composer global config bin-dir --absolute`).
+
+To add Ironclad PHP to an existing project instead:
+
+```bash
+composer config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
+composer require icphp/framework:^0.2
+```
+
+## Packages
+
+`icphp/framework` carries all of them; each folder has its own README.
+
+| Package | What it does |
+|---|---|
+| [`icphp/core`](packages/core/README.md) | PHPStan preset and rules, `Result`, typed collections, the type generator |
+| [`icphp/actions`](packages/actions/README.md) | Typed actions, permissions, validation, the outcome envelope and effects |
+| [`icphp/rest`](packages/rest/README.md) | Actions as JSON routes with an OpenAPI document |
+| [`icphp/cli`](packages/cli/README.md) | Actions as console commands |
+| [`icphp/mcp`](packages/mcp/README.md) | Actions as MCP tools |
+| [`icphp/jobs`](packages/jobs/README.md) | Actions as Symfony Messenger jobs on Redis, with schedules |
+| [`icphp/client`](packages/client/README.md) | The TypeScript client generator and the `@icphp/client` runtime |
+| [`icphp/installer`](packages/installer/README.md) | `icphp new` and `icphp add` |
+
+## Versions
+
+Releases are git tags (`v0.2.0`); changes are in [CHANGELOG.md](CHANGELOG.md). Until 1.0, a minor version may break the API.
+
+## Contributing
+
+Tests run in Docker on a copy of the source:
+
+```bash
+docker compose -f compose.test.yaml run --rm --build core-php85
+docker compose -f compose.test.yaml down --rmi local -v
+```
+
+## License
+
+Apache-2.0
+
+---
+
+[Project site](https://icphp.cipherox.com) · [Our open-source projects](https://cipherox.com/open-source/) · [Support our open-source work](https://cipherox.com/support/) · Made by [Cipherox](https://cipherox.com/)
+
+---
+
+Source: packages/actions/README.md
+
+# icphp/actions
+
+One typed PHP function, exposed on many surfaces (REST, CLI, MCP, jobs) through one shared pipeline:
+permission check (deny by default), validation (Valinor), invoke, map the result or error.
+Requires PHP 8.4+ and `icphp/core`.
+
+```php
+#[Action('Refund part or all of a payment.')]
+#[Space('billing')]
+#[Permission('billing.refund')]
+#[Expose(All::class)]               // or Expose(Rest::class, Cli::class)
+final readonly class RefundPayment
+{
+    public function __construct(private Payments $payments) {}
+
+    public function __invoke(RefundRequest $request, Effects $effects): RefundResult
+    {
+        // ...
+        $effects->toast('Refunded.');
+
+        return RefundResult::ok(new Refund(...));
+    }
+}
+
+enum RefundError: string
+{
+    case InvalidAmount = 'invalid_amount';          // 422 by default
+    #[Status(404)] case UnknownPayment = 'unknown_payment';
+}
+```
+
+## Public API (namespace `Icphp\Actions`)
+
+### Attributes (`Attribute\`)
+
+| Attribute | Target | Rules |
+|---|---|---|
+| `Action(string $description = '')` | class | Marks an action. The class must be `final`. |
+| `Space(string $name)` | class | Required. Lowercase kebab (`billing`, `user-admin`). |
+| `Permission(string $name)` | class | `<space>.<name>`, for example `billing.refund`. |
+| `PublicAccess` | class | Anyone may call it. (`Public` is a reserved word in PHP.) |
+| `Expose(string ...$surfaces)` | class | At least one `Surface` class, or `All::class`. Without it the action is on no surface. |
+| `Status(int $code)` | enum case or error class | HTTP-style status 400–599 for an error. Default 422. |
+
+Also read: `Icphp\Core\Attribute\Reads` (REST serves the action on `GET`), and for jobs `Queue`, `Retry`,
+`Timeout`, `Schedule` from core.
+
+An action has exactly one of `#[Permission]` or `#[PublicAccess]`. With neither it is refused on every
+surface (deny by default) and the PHPStan rule `icphp.actionWithoutAccess` reports it.
+
+`__invoke` takes at most one input DTO and one `Effect\Effects`, both by class type, and declares a return
+type: a generated `<X>Result` (error enum or error DTO), a DTO, a List or Map, a scalar or `void`.
+
+### Names
+
+`ActionName` (`space`, `slug`), from `#[Space('billing')]` and class `RefundPayment`:
+
+| Method | Value | Used by |
+|---|---|---|
+| `id()` | `billing.refund-payment` | registry, jobs, error messages |
+| `path()` | `/billing/refund-payment` | REST |
+| `command()` | `billing:refund-payment` | CLI |
+| `tool()` | `billing_refund_payment` | MCP (tool names allow no dots) |
+| `camel()` | `billingRefundPayment` | OpenAPI `operationId`, the generated client |
+
+### Registry
+
+- `ActionRegistry::discover(string $directory, string $namespace, ?string $cacheFile = null)`: scans a PSR-4
+  folder for `#[Action]` classes. With a cache file, the class list is written once and read after that
+  (delete the file, or run `vendor/bin/icphp-actions cache <dir> <namespace> <file>` on deploy).
+- `ActionRegistry::fromClasses(StringList)`, `new ActionRegistry(ActionDefinition ...)`.
+- `forSpaces(SpaceRegistry)`: keeps the actions of enabled spaces (core's `SpaceRegistry`, read from the
+  space manifests); an action whose `#[Space]` has no manifest is an `InvalidAction`. Boot calls it.
+- `has(id)`, `get(id)` (`UnknownAction` when missing), `all()`, `exposedTo(Surface::class)`, `permissions()`.
+- `ActionDefinition`: `class`, `name`, `description`, `permission`, `isPublic`, `surfaces`, `reads`,
+  `inputClass`, `takesEffects`; `isExposedTo(surfaceClass)`, `isCallableBy(Caller)`.
+- `ActionReader::read(class)` checks one class; every problem is an `InvalidAction` with the fix.
+- `PermissionCatalog`: `spaces()`, `forSpace(space)`, `all()`: every permission the actions name.
+
+### Calling
+
+- `Caller` interface: `id()`, `isAuthenticated()`, `can(permission)`. `GrantedCaller::of(id, ...permissions)`
+  supports `*` and `space.*`; `GrantedCaller::anonymous()`.
+- `Input`: `none()`, `fromValues(mixed)` (strict types), `fromJson(string)`, `fromText(StringMap)` (CLI options
+  and query strings: `"5"` maps to an `int`).
+- `Pipeline(ContainerInterface)`: `run(ActionDefinition, Input, Caller): Outcome`; or `prepare()` (permission and
+  validation, returns a `Call`) then `invoke(Call)`, which jobs use to refuse bad calls before queuing.
+- `AutowireContainer`: a small PSR-11 container (constructor autowiring, `with(id, object)`), for apps without one.
+- `Surface` interface: `static id(): string`; each surface package ships one (`Icphp\Rest\Rest`, ...).
+
+### Outcome and envelope
+
+Every surface returns the same envelope (`Outcome::toJson()`, `envelope()`):
+
+```json
+{"ok": true, "status": 200, "value": {"paymentId": 1}, "effects": [{"type": "toast", "message": "Refunded.", "level": "info"}]}
+{"ok": false, "status": 404, "error": {"code": "unknown_payment", "details": null}, "effects": []}
+{"ok": false, "status": 422, "error": {"code": "invalid_input", "details": null}, "errors": {"amountCents": ["..."]}, "effects": []}
+```
+
+| Case | Status | Code |
+|---|---|---|
+| ok | 200 | |
+| error enum case or error DTO | `#[Status]`, else 422 | backed value, else snake_case case name (DTO: snake_case class name, `details` = the DTO) |
+| invalid input | 422 | `invalid_input`, field messages in `errors` |
+| no caller, action needs a permission | 401 | `unauthenticated` |
+| permission missing, or no access attribute | 403 | `forbidden` |
+| malformed request (bad JSON) | 400 | `malformed_request` |
+| no action at that route or tool name | 404 | `not_found` |
+
+`Outcome`: `kind` (`OutcomeKind`), `status`, `isOk()`, `errorCode()`, `envelope()`, `toJson()`.
+`ErrorCase::of(error)`, `ErrorCase::allOf(errorClass)` give codes and statuses (OpenAPI uses them).
+`Normalizer::normalize()` turns DTOs, enums, Lists, Maps and dates into JSON values.
+
+### Effects (`Effect\`)
+
+`Effects` (pass it to `__invoke`): `redirect(url)`, `toast(message, ToastLevel)`, `reload()`, `emit(event, ?detail)`,
+`add(Effect)`. Each is `{"type": ...}` in the envelope; `@icphp/client` applies them in the browser.
+
+### Schemas (`Schema\`)
+
+`JsonSchema::forInput(action)`, `forOutput(action)`, `forClass(class)`: JSON Schema from native types (scalars,
+nullables, enums, dates, DTO constructors, generated Lists and Maps). `properties()`, `type()`, `toJson()`.
+`TypeSchemas::errorClass(action)` names the error type of a Result return.
+
+### PHPStan
+
+Installed through `phpstan/extension-installer`: rule `icphp.actionWithoutAccess` (an `#[Action]` with neither,
+or both, of `#[Permission]` and `#[PublicAccess]`).
+
+## Tests
+
+`composer test`: PHPUnit, PHPStan max with the core preset, and the generated types check. Run in Docker:
+`docker compose -f compose.test.yaml run --rm --build actions` from the repo root.
+
+---
+
+Source: packages/cli/README.md
+
+# icphp/cli
+
+The CLI surface of `icphp/actions`: every action exposed to `Icphp\Cli\Cli::class` becomes a symfony/console
+command named `<space>:<action>` (`billing:refund-payment`).
+
+```php
+// bin/console
+$registry = ActionRegistry::discover(__DIR__ . '/../src', 'App\\', __DIR__ . '/../var/actions.php');
+$application = new Application('app');
+new Cli($registry, new Pipeline($container), GrantedCaller::of('console', '*'))->addTo($application);
+exit($application->run());
+```
+
+```sh
+bin/console billing:refund-payment --payment-id=1 --amount-cents=250
+bin/console billing:refund-payment --input='{"paymentId": 1, "amountCents": 250}'
+```
+
+## Public API (namespace `Icphp\Cli`)
+
+- `Cli implements Surface`: `new Cli(ActionRegistry, Pipeline, Caller)`; `id()` is `cli`;
+  `addTo(Application)` adds a command per exposed action; `command(ActionDefinition): ActionCommand`.
+- `ActionCommand extends Command`: scalar and enum input fields are options in kebab case (`amountCents` →
+  `--amount-cents`, booleans `--flag` / `--no-flag`); `--input=<json>` gives the whole input instead (nested
+  DTOs, Lists and Maps need it). Option values are text, cast to the field's type.
+- Output: the envelope of `icphp/actions` as pretty JSON on stdout. Exit code 0 when `ok`, 1 otherwise.
+- Every command runs as the one `Caller` given to `Cli` (whoever runs the console); permissions still apply.
+
+Requires symfony/console 7.4 or 8.
+
+---
+
+Source: packages/client/README.md
+
+# icphp client
+
+The typed TypeScript client of an icphp app, in two halves that ship from this folder:
+
+- `icphp/client` (Composer): `client:generate <file> [--check]` writes one typed function per action exposed to REST, with
+  its input, value and error types. `--check` fails when the file is missing or stale; run it in CI.
+- `@icphp/client` (npm): the runtime the generated file imports, and the Vue composable `useAction`.
+
+## Generated file
+
+```ts
+// frontend/src/client.ts, written by client:generate
+export interface RefundRequest { paymentId: number; amountCents: number; reason?: string | null; }
+export type RefundError = 'invalid_amount' | 'unknown_payment' | 'exceeds_payment';
+export const billingRefundPayment = defineAction<RefundRequest, Refund, RefundError>('POST', '/rest/billing/refund-payment', 'billing.refund-payment');
+```
+
+- Names are the action's space and slug in camel case, so two spaces never collide.
+- DTOs become interfaces named after their class; two classes with one short name fail the generation.
+- Enums become unions of their values, `<X>List` arrays, `<X>Map` records, dates strings.
+- The file re-exports the runtime and `useAction`, so islands import from it alone.
+
+## Runtime
+
+- `await billingRefundPayment(input)` returns an `Outcome`: `{ok: true, value}` or
+  `{ok: false, error: {code, details}, errors}`. `code` is the action's error union or a transport code
+  (`invalid_input`, `unauthenticated`, `forbidden`, `malformed_request`, `not_found`).
+- Requests carry the same-origin cookie and the `X-CSRF-Token` header, read from `<meta name="csrf-token">` or the
+  `XSRF-TOKEN` cookie. `#[Reads]` actions are sent as GET with a query string.
+- Effects run on success and failure: redirect and reload navigate, toast dispatches `icphp:toast` on `window`, emit
+  dispatches its event on `window`. `configureClient({ baseUrl, csrfToken, fetch, effects, messages })` changes any of it.
+- A reply that is not an envelope throws a `ClientError`.
+- `optimistic(apply, request, rollback)` applies a change at once and rolls it back, with an error toast, on a failure.
+
+## Vue
+
+```ts
+const { form, pending, errors, formError, result, submit } = useAction(billingRefundPayment, { paymentId: 1, amountCents: 0 }, {
+  optimistic: (input) => { rows.push(input); return () => rows.pop(); },
+});
+```
+
+`errors` holds the first message per field; errors for keys outside the form, and failures that are not about a field,
+land in `formError`. A submit while one is pending returns the pending one.
+
+## Tests
+
+`composer test` (generator, snapshot in `php/tests/snapshots/client.ts`) and `npm test` (tsc, eslint, vitest, build); the
+npm checks type the snapshot against the runtime.
+
+---
+
+Source: packages/core/README.md
+
+# icphp/core
+
+The base of Ironclad PHP: the `Result` base class, the scalar collections, the attributes, the strict
+PHPStan rules and the `<X>List` / `<X>Map` / `<X>Result` generator with its watcher.
+Every other `icphp/*` package depends on it. Requires PHP 8.4+ (8.5 adds `#[\NoDiscard]` warnings).
+
+## Public API
+
+Everything below is stable API. Anything not listed here is internal.
+
+### Runtime (namespace `Icphp\Core`)
+
+| Symbol | What it is |
+|---|---|
+| `Result` | Abstract base of every generated `<X>Result`. `isOk(): bool`, `isErr(): bool` (both `final`, `#[\NoDiscard]`). |
+| `ResultNotChecked` | `LogicException` thrown when `value()` or `error()` is read before `isOk()`/`isErr()`, or on the wrong side. |
+| `Collection\TypedList` | Abstract base of every `<X>List`: `Countable`, `IteratorAggregate<int, T>`, `isEmpty()`. |
+| `Collection\TypedMap` | Abstract base of every `<X>Map`: `Countable`, `IteratorAggregate<K, V>`, `isEmpty()`. |
+| `IntList`, `StringList`, `FloatList`, `BoolList` | Shipped lists of scalars (generated, see below). |
+| `IntMap`, `StringMap` | Shipped `string`-keyed maps of `int` and `string`. |
+
+A generated `<X>Result` (here `RefundResult`, value `Refund`, error `RefundError`):
+
+```php
+final class RefundResult extends Result
+{
+    public static function ok(Refund $value): self;
+    public static function err(RefundError $error): self;
+    public function value(): Refund;      // throws ResultNotChecked unless isOk() was checked and true
+    public function error(): RefundError; // throws ResultNotChecked unless isErr() was checked and true
+}
+```
+
+A generated `<X>List` is immutable; every change returns a new list (`#[\NoDiscard]`):
+
+```php
+final class OrderList extends TypedList
+{
+    public function __construct(Order ...$items);
+    public static function fromIterable(iterable $items): self; // TypeError on a wrong item
+    public function get(int $index): Order;                     // OutOfRangeException when missing
+    public function first(): ?Order;
+    public function last(): ?Order;
+    public function has(int $index): bool;
+    public function contains(Order $item): bool;                // strict (===) comparison
+    public function with(Order $item): self;                    // appended
+    public function withAll(self $other): self;
+    public function without(int $index): self;                  // reindexed
+    public function filter(Closure $keep): self;                // Closure(Order): bool
+    public function toArray(): array;                           // list<Order>, for outside code
+    public function count(): int;
+    public function isEmpty(): bool;
+    public function getIterator(): Iterator;                    // int => Order
+}
+```
+
+A generated `<X>Map` is immutable too. Keys are `string` unless `icphp.php` sets `int`, a backed enum or a
+`Stringable` class:
+
+```php
+final class MoneyMap extends TypedMap
+{
+    public function __construct();
+    public static function fromIterable(iterable $items): self; // TypeError on a wrong key or value
+    public function get(string $key, ?Money $default = null): Money; // OutOfBoundsException when missing and no default
+    public function has(string $key): bool;
+    public function with(string $key, Money $value): self;
+    public function without(string $key): self;
+    public function keys(): array;                              // list<string>
+    public function values(): array;                            // list<Money>
+    public function toArray(): array;                           // array<string, Money>; not for enum/object keys
+    public function count(): int;
+    public function isEmpty(): bool;
+    public function getIterator(): Iterator;                    // string => Money
+}
+```
+
+### Attributes (namespace `Icphp\Core\Attribute`)
+
+| Attribute | Target | Meaning |
+|---|---|---|
+| `#[Open]` | class | May stay non-final (and is never made final by `watch`). |
+| `#[Mutable]` | class | DTO or value object that may stay non-readonly. |
+| `#[Reads]` | class, method | No side effects: a query, `GET`, safe to retry. |
+| `#[Throws(A::class, B::class)]` | method, function | Checked exceptions it throws; PHPStan reads it as `@throws`. |
+| `#[Queue('reports')]` | class | Queue a job runs on. |
+| `#[Retry(times: 3, backoff: Backoff::Exponential, delaySeconds: 1)]` | class | Retry policy; without it a job is never retried. |
+| `#[Timeout(minutes: 30)]` | class | Hard limit for a job (`hours`, `minutes`, `seconds`; `totalSeconds()`). |
+| `#[Schedule('0 3 * * *')]` | class, repeatable | Cron schedule (5 fields). |
+| `#[SpaceManifest('billing')]` | class | The space's manifest, `src/Spaces/<Folder>/<Folder>Space.php`; the name is the folder in kebab-case. |
+| `#[DependsOn('accounts')]` | class, repeatable | On a manifest: a space this space's code may use. |
+
+`Backoff` is an enum: `Fixed`, `Linear`, `Exponential`. Attributes validate their arguments and throw
+`InvalidArgumentException` when constructed with bad values.
+
+### Spaces (namespace `Icphp\Core\Space`)
+
+Every folder under `src/Spaces` is a space with one manifest class:
+
+```php
+namespace App\Spaces\Billing;
+
+#[SpaceManifest('billing')]
+#[DependsOn('accounts')]
+final class BillingSpace
+{
+}
+```
+
+| Symbol | What it is |
+|---|---|
+| `SpaceRegistry::discover(string $directory, string $namespace, StringList $disabled = new StringList())` | Reads every manifest under `$directory` (`src/Spaces`). |
+| `SpaceRegistry::fromConfig(string $directory, string $namespace, string $configFile)` | Same, with the disabled spaces from a file returning `['disabled' => ['name', ...]]`. |
+| `SpaceRegistry::of(SpaceDefinitionList $spaces, StringList $disabled = new StringList())` | Same checks on definitions built by hand. |
+| `->ordered(): SpaceDefinitionList`, `->names(): StringList` | Enabled spaces, each after its dependencies, independent ones by name: the order migrations and seeds run in. |
+| `->has(string)`, `->isEnabled(string)`, `->get(string): SpaceDefinition` | Lookups; `get()` throws on an unknown name. |
+| `SpaceDefinition` | `name`, `manifest` (class), `folder`, `dependsOn` (`StringList`). |
+| `SpaceName` | `fromFolder('OrderHistory')` is `order-history`; `toFolder()` the reverse. |
+| `InvalidSpaces` | `LogicException`: a folder without a manifest, a name that does not match its folder, a duplicate, an unknown or disabled dependency, a cycle (the message shows its path), or disabling an unknown space. |
+
+### PHPStan
+
+- `extension.neon`: the custom rules and the `#[Throws]` support. Auto-included by
+  `phpstan/extension-installer`.
+- `warnings.neon`: the advisory rules, run by `icphp-core warnings`. Include it in your `phpstan.neon`
+  only to promote them to errors.
+- `preset.neon`: level max plus `phpstan-strict-rules`, `ergebnis/phpstan-rules`, `shipmonk/phpstan-rules`
+  and checked exceptions, tuned to work together. Include it from your `phpstan.neon`, after
+  `extension.neon` when that is included by hand (the preset turns `checkedExceptions` on).
+  `LogicException` and `Error` (bugs, including `ResultNotChecked`) are unchecked; every other exception
+  must be declared with `#[Throws]`.
+- Parameters (under `icphp:`): `dtoNamespaceSegments` (default `[Dto]`), `spacesSegment` (`Spaces`),
+  `surfacesSegment` (`Surfaces`), `checkedExceptions` (`false`; `preset.neon` turns it on).
+
+| Rule | Identifier | Level |
+|---|---|---|
+| No `array`/`iterable` in public signatures and public properties | `icphp.arrayInPublicApi` | error |
+| No `@param`/`@return`/`@var`/`@throws` docblocks | `icphp.typeDocblock` | error |
+| Classes are `final`, `abstract` or `#[Open]` | `icphp.classNotFinal` | error |
+| DTOs are `final readonly` | `icphp.dtoNotFinalReadonly` | error |
+| `Spaces` never depends on `Surfaces` | `icphp.spacesDependOnSurfaces` | error |
+| `Spaces\<A>` uses `Spaces\<B>` only if A's manifest has `#[DependsOn('b')]` | `icphp.undeclaredSpaceDependency` | error |
+| Checked exception missing from `#[Throws]` | `icphp.missingThrows` | error |
+| No `false`/`null` failure returns | `icphp.failureReturn` | warning |
+| A returned `Result` must be used | `icphp.discardedResult` | warning |
+| No `global`, `$GLOBALS`, static properties or static variables (PHPUnit test cases may keep static fixtures) | `icphp.globalVariable`, `icphp.mutableStatic` | error |
+| No `__get`/`__set`/`__isset`/`__unset`/`__call`/`__callStatic`, no `#[\AllowDynamicProperties]` | `icphp.magicMethod`, `icphp.dynamicProperties` | error |
+| Enums instead of constant value sets: `PREFIX_*` groups of distinct ints or identifier-like strings, and `match`/`switch` over a class's constants | `icphp.constantValueSet` | error |
+| No string-keyed literal arrays as data: returned, yielded, stored in properties, property defaults or constants | `icphp.stringKeyedArray` | error |
+| `#[Immutable]` classes (and their subclasses) hold only readonly properties of immutable types | `icphp.notImmutable` | error |
+| `#[Pure]` functions and methods have no side effects | `icphp.impure` | error |
+| No `[$value, $error]` tuple returns | `icphp.tupleReturn` | warning |
+| Outside input (`$_GET`, `$_POST`, `json_decode(..., true)`, request bodies) is mapped to a DTO with Valinor | `icphp.unmappedInput` | warning |
+| No `null` for a `false` failure (`if ($x === false) return null;`) | `icphp.nullableFailure` | warning |
+| Services keep no per-request state in properties | `icphp.serviceState` | warning |
+
+Generated files (first lines contain `@generated by icphp`) are skipped by every rule.
+
+`preset.neon` also turns on PHPStan's `checkDynamicProperties`, so writing an undeclared property is an error.
+
+The newer rules are heuristics, tuned for few false positives. What they do not see:
+
+- `icphp.constantValueSet`: sets without a shared `PREFIX_`, and string sets that are not identifier-like
+  (`'X-CSRF-Token'`, `'^3.3'`). `MAX_`, `MIN_`, `DEFAULT_`, `LIMIT_`, `SIZE_`, `TIMEOUT_`, `TTL_` are never a set.
+- `icphp.stringKeyedArray`: arrays built in a local variable first, and arrays passed as call arguments
+  (configuration for libraries). A method implementing a vendor interface (`jsonSerialize()`) may return one.
+- `icphp.unmappedInput`: input stored in a variable first and mapped later is still reported; `$_SERVER`
+  and `$_ENV` are configuration, not input.
+- `icphp.serviceState`: a service is a class whose constructor takes an interface or a `*Repository`,
+  `*Service`, `*Client` (and similar) dependency. Readonly, `#[Mutable]` and Doctrine/Cycle entity classes
+  are skipped.
+- `icphp.impure`: a call PHPStan cannot prove pure is reported unless the callee carries `#[Pure]`, so a
+  `#[Pure]` method that builds a value object needs `#[Pure]` on that constructor too.
+- `#[Immutable]` treats generated lists and maps as immutable (their methods return new instances) and an
+  untyped `array` as mutable (it may hold objects).
+
+### Generator, check and watch (namespace `Icphp\Core\Generator`, `Icphp\Core\Watch`)
+
+```php
+$config = Config::load($projectRoot);          // reads icphp.php when present
+$generator = Generator::create($config);
+$report = $generator->generate();              // writes and deletes files, returns GenerationReport
+$report = $generator->check();                 // writes nothing; $report->isClean()
+new Watcher($config, $generator, RectorFixer::create($config), intervalMilliseconds: 500)->run($output);
+new WarningsPass($projectRoot, 'phpstan.neon')->run($output); // advisory PHPStan pass, exit code 0
+```
+
+- `Config`: `root`, `paths` (`StringList`, default `src`), `types` overrides.
+- `GenerationReport`: `written`, `deleted`, `stale` (`StringList` of relative paths), `isClean()`, `summary()`.
+- `Watcher`: `run(Output): never` polls forever; `start()` and `tick()` run one step each (for tests and hosts).
+- `WarningsPass(string $root, string $configuration = 'phpstan.neon', ?string $phpstanBinary = null)`.
+- `GeneratorException`: thrown for a missing or ambiguous source class, with the fix in the message.
+- `Fixer` interface (`fix(string ...$files): void`), implemented by `RectorFixer`.
+- `Rector\FinalizeClassRector`: the Rector rule `watch` uses (honours `#[Open]` and extended classes).
+
+`icphp.php` (optional, project root):
+
+```php
+return [
+    'paths' => ['src'],
+    'types' => [
+        'SignupResult' => User::class,                                   // value class
+        'PaymentResult' => ['value' => Receipt::class, 'error' => PaymentError::class],
+        'OrderMap' => ['key' => OrderId::class],                         // 'int', a backed enum or Stringable
+        'App\Billing\TotalMap' => ['key' => 'int', 'value' => 'int'],    // FQCN key wins over short name
+    ],
+];
+```
+
+### Console (namespace `Icphp\Core\Console`)
+
+`vendor/bin/icphp-core <command>` from the project root; the repo CLI (`./my-app`) calls the same classes:
+`new Application($root, $output, $errors)->run(new StringList(...$argv))` returns the exit code.
+`Output` is a one-method interface (`line(string)`); `StreamOutput` writes to a stream, `BufferedOutput`
+collects lines (`lines()`, `text()`).
+
+`Process\Process::run($directory, StringList $command): ProcessResult` (`exitCode`, `stdout`, `stderr`)
+runs a command without a shell; the watcher and the warnings pass use it.
+
+| Command | Does | Exit |
+|---|---|---|
+| `help` | Usage. No command prints it and exits 1. | 0 |
+| `generate` | Write every `<X>List`/`<X>Map`/`<X>Result` the code names; delete orphans. | 1 on a source error |
+| `check` | Like `generate` without writing. | 1 when stale, missing or orphaned |
+| `check --format=json [--configuration=phpstan.neon] [--phpstan=vendor/bin/phpstan]` | The generated-types check plus PHPStan, as one JSON report `{ok, count, diagnostics[{rule, source, file, line, message, hint}], errors[]}`. Each `rule` is a PHPStan identifier (`icphp.*` for the preset's) or `icphp.staleGenerated`, and `hint` says how to fix it; made for coding agents. | 1 unless clean, on a usage error or when PHPStan cannot run |
+| `watch [--interval=500]` | On save: Rector safe fixes on the saved file, then `generate`. | runs until stopped |
+| `warnings [--configuration=phpstan.neon]` | Advisory PHPStan pass with the warning rules. | 0 (1 only if PHPStan crashes) |
+
+---
+
+Source: packages/e2e/README.md
+
+# icphp e2e
+
+A sample app with one action, `billing.refund-payment` (`src/Billing/RefundPayment.php`), exposed to every surface:
+
+- HTTP: `public/index.php` serves `Rest`; `Authorization: Bearer admin-token` may refund, `viewer-token` may not.
+- CLI: `bin/console billing:refund-payment --payment-id=1 --amount-cents=500`, run as `APP_CALLER=admin|viewer`.
+- MCP: `bin/mcp` serves the tool `billing_refund_payment` over stdio.
+- Jobs: `bin/console jobs:dispatch billing.refund-payment --input='{...}'` queues it on Redis; `bin/console jobs:work default` runs it.
+
+`tests/EndToEndTest.php` drives all four as child processes and checks success, the refusal of a caller without
+`billing.refund` (403) and the mapping of `RefundError::ExceedsPayment` to 409. It needs Redis at `REDIS_HOST`:
+
+```sh
+docker compose -f compose.test.yaml run --rm --build e2e-php84
+docker compose -f compose.test.yaml down --rmi local -v
+```
+
+---
+
+Source: packages/infrastructure/README.md
+
+# icphp/infrastructure
+
+Run-once seeders with contexts, and third-party integrations with typed settings, for Ironclad PHP apps.
+The installer wires both into `bin/console` (`seed`, `seed:status`, `integrations:list`).
+
+## Seeds
+
+```php
+#[Seed('billing', 'reference-plans')]                      // base: runs everywhere
+final readonly class ReferencePlans implements Seeder { public function run(): void { /* ... */ } }
+
+#[Seed('billing', 'sample-payments', context: 'sample')]   // only with --context=sample
+final readonly class SamplePayments implements Seeder { public function run(): void { /* ... */ } }
+
+$seeds = new Seeds(
+    SeedCatalog::of(new ReferencePlans($plans), new SamplePayments($payments)),
+    SpaceOrder::fromSpaces(AppSpaces::load()), // spaces' manifests: dependencies seed first
+    new DbalSeedLedger($connection),         // or CycleSeedLedger, MongoSeedLedger, MemorySeedLedger
+);
+$seeds->run(new StringList('sample'));      // SeedReport: ->ran, ->skipped
+```
+
+- The id is `<space>.<name>` (kebab-case, unique). A seeder runs once; the ledger records the id.
+- The base context always runs; other contexts run only when named. An unknown context throws.
+- Order: the space's position in `SpaceOrder`, then base before other contexts, then id. `fromSpaces()` takes the
+  enabled spaces from core's `SpaceRegistry` (each after its `#[DependsOn]`) and skips a disabled space's seeders;
+  `of('a', 'b')` is an explicit list. A seeder whose space the order does not know throws.
+- DBAL and Cycle ledgers run the seeder and its record in one transaction on the app's connection: a failing
+  seeder leaves nothing behind and throws `SeedingFailed` ("Seeder billing.x failed: ..."). MongoDB has no
+  transaction: the record is written after the seeder succeeds, so a seeder must be safe to re-run after a crash.
+- The ledger table or collection is `icphp_seeds`, created on first use. Hide it from schema diff tools
+  (the installer's DBAL connection filters `DbalSeedLedger::TABLE`).
+
+Console: `new SeedCommand($seeds)` (`seed [--context=sample ...] [--dry-run]`), `new SeedStatusCommand($seeds)`.
+
+## Integrations
+
+```php
+final readonly class MailSettings { public function __construct(public string $host, public int $port, #[\SensitiveParameter] public string $apiKey) {} }
+
+final readonly class MailIntegration extends Integration
+{
+    public function __construct(Env $env) { parent::__construct('mail', 'MAIL_', MailSettings::class, $env); }
+}
+
+$integrations = new Integrations(new MailIntegration(Env::fromProcess()));
+```
+
+- `MAIL_HOST`, `MAIL_PORT`, `MAIL_API_KEY` map onto the DTO's camelCase properties with Valinor (scalars cast,
+  unknown keys ignored). Empty variables count as unset.
+- `status()`: `Configured`; `Missing` (none set: the integration is off); `Invalid` (some set or malformed; the
+  problems name the variable and the error code, never the value).
+- `isConfigured()` to branch; `configured()` (protected) returns the settings or throws `IntegrationNotConfigured`,
+  a `LogicException` naming the variables to set.
+- Console: `new IntegrationsCommand($integrations)` (`integrations:list`) prints each integration, its env prefix,
+  state and problems, and fails when any is invalid.
+
+## Tests
+
+```
+docker compose -f compose.test.yaml run --rm --build infrastructure-php84   # starts postgres, mysql, mongo
+docker compose -f compose.test.yaml run --rm --build installer-e2e          # generated apps seed for real
+docker compose -f compose.test.yaml down --rmi local -v
+```
+
+---
+
+Source: packages/installer/README.md
+
+# icphp/installer
+
+The starter CLI of Ironclad PHP. Creates a project that already passes every rule, and adds modules later.
+
+Ironclad PHP is not on Packagist; Composer installs it from GitHub. The installer ships in `icphp/framework`:
+
+```
+composer global config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
+composer global require icphp/framework:^0.2
+```
+
+Generated apps require `icphp/framework` from the same repository, and the front end installs `@icphp/client` from the
+tarball inside it (`vendor/icphp/framework/packages/client/icphp-client.tgz`), so no npm registry is involved.
+
+```
+icphp new my-app                       # asks for a kit
+icphp new my-app --kit=full            # no questions
+icphp new my-app --kit=standard --no-docker
+icphp new my-app --formatter --tests=phpunit --runtime=fpm --docker   # custom, by flags
+icphp add docker                       # inside a project; pulls in what it needs
+icphp add tests phpunit
+```
+
+Local development inside the monorepo: `--core-path=../core` writes path repositories for `icphp/core` and its siblings instead.
+`--install` runs `composer install` (root and `.cli`) and the first `generate`.
+
+## Kits
+
+| Kit | Modules |
+|---|---|
+| light | none: rules, repo CLI, Billing example |
+| standard | formatter (Pint), Pest, validation (Valinor), runtime (classic FrankenPHP), Docker, app CLI |
+| full | standard + worker mode, AMPHP, Doctrine, Redis jobs, actions on HTTP, CLI, MCP and jobs |
+| custom | pick each module, by question or by flag |
+
+Modules: formatter, tests (pest/phpunit), validation, runtime (fpm/worker), async, database (relational/document/both),
+jobs (redis/database), docker, app-cli, actions, mcp. Jobs and database need `app-cli`; jobs and mcp need `actions`;
+docker needs a runtime; `icphp add` adds those dependencies itself.
+
+Actions (`icphp/actions`) are exposed on the surfaces you have: REST with a runtime, CLI with app-cli, MCP with `--mcp`
+(`bin/mcp`), jobs with `--jobs` (`jobs:work <queues>`, `jobs:work schedule`, `jobs:dispatch`). HTTP callers authenticate with
+the bearer token in `APP_API_TOKEN`; the console and MCP run as an operator.
+
+## What gets written
+
+Files are Managed (replaced only while untouched; edited ones get a `.icphp-new` next to them), Seed (written once,
+yours afterwards) or Merged (`composer.json`: missing packages are added). `.icphp.json` records the choices and hashes.
+
+## Spaces
+
+Each space has a manifest, `src/Spaces/<Space>/<Space>Space.php` with `#[SpaceManifest('<space>')]` and one
+`#[DependsOn('<other>')]` per space it uses; `make:action` writes it for a new space. `config/spaces.php` disables
+spaces (`['disabled' => ['reports']]`): their actions are not registered and their migrations do not run.
+`App::$spaces` (`AppSpaces::load()`) fails at boot on a missing manifest, an unknown or disabled dependency, or a cycle,
+and `->ordered()` lists the enabled spaces with each after the ones it depends on (use it to order seeds).
+
+Doctrine migrations live per space in `migrations/<Space>/` (namespace `<App>\Migrations\<Space>`) and run in that
+dependency order (`SpaceMigrations`); a folder there that is not a space fails the console. Cycle syncs its tables at
+boot and MongoDB has no migrations, so neither has the folder.
+
+## Tests
+
+```
+bash bin/test.sh   # builds docker/Dockerfile, runs PHPStan max and PHPUnit in it, removes the image
+```
+
+Tests generate every kit into a temp directory and check the tree, `composer.json`, `php -l`, `composer validate`
+and `docker compose config` on the output.
+
+## Database
+
+`--database=relational|document|both|none` (or `icphp add database <choice>`).
+
+- `relational` also takes `--orm=doctrine|cycle|dbal` (default doctrine, the full kit's choice) and `--engine=postgres|mysql|mariadb|sqlite` (default postgres).
+- `document` is Doctrine MongoDB ODM (`doctrine/mongodb-odm`, `ext-mongodb`).
+- `both` installs one of each.
+- Docker adds the chosen engine's service (none for sqlite) and `mongo` for documents; the app image gets `pdo_mysql` or `mongodb` as needed.
+
+| Choice | Installs | Generated |
+|---|---|---|
+| doctrine | doctrine/orm, doctrine/migrations, phpstan/phpstan-doctrine | EntityManager factory with native lazy objects (entities stay `final`), PHPStan mapping check |
+| cycle | cycle/orm, cycle/migrations, cycle/annotated | attribute-mapped entity and ORM factory |
+| dbal | doctrine/dbal, doctrine/migrations, cuyz/valinor | SQL repository; Valinor maps each row to a DTO at the edge |
+| document | doctrine/mongodb-odm, ext-mongodb, phpstan/phpstan-doctrine | DocumentManager factory, `PaymentDocument`, `MongoPayments`, mapping test (no server needed) |
+| none | nothing | bring your own; the rules still apply |
+
+Every choice generates a `Payments` repository over a `PaymentRecord`/`PaymentRow` that stays inside `Infrastructure`
+and the space's `Persistence` folder. ORM collections stay private; public methods return generated `<X>List`/`<X>Map`,
+and lookups that can fail return `<X>Result` (enforced by icphp/core, not by the installer).
+`--database=eloquent` (or `--orm=eloquent`) is rejected: magic properties, `__call` and array attributes break the strict rules.
+
+## Seeds and integrations
+
+With `app-cli`, the project requires `icphp/infrastructure` and `bin/console` gets:
+
+- `integrations:list`: each third-party integration, its env prefix and whether its settings are complete.
+  The example `src/Infrastructure/Mail/MailIntegration.php` maps `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM` and `MAIL_API_KEY`
+  into `MailSettings`; using it while they are unset throws `IntegrationNotConfigured`.
+- With a database, `seed` and `seed:status`: `src/Spaces/Billing/Seeds/` has a base seeder (always runs) and a
+  `sample` one (`seed --context=sample`). Each runs once; the ledger (`icphp_seeds`) lives in the app's own database
+  and commits with the seeder. `src/Infrastructure/AppSeeds.php` lists the seeders and the order of spaces.
+
+---
+
+Source: packages/jobs/README.md
+
+# icphp/jobs
+
+The jobs surface of `icphp/actions`: an action exposed to `Icphp\Jobs\Job::class` runs in the background on
+Symfony Messenger, Redis (phpredis) by default.
+
+```php
+$jobs = new Jobs($registry, new Pipeline($container), new RedisQueues('redis://redis:6379'), $logger);
+$jobs->job()->dispatch('reports.build-report', ['name' => 'q1'], $caller);   // Outcome
+$console->addCommand($jobs->workCommand());                                    // jobs:work reports --limit=10
+```
+
+- **Dispatch checks first.** `Job::dispatch` runs the permission check and input validation now; a refused or
+  invalid job returns its envelope and never reaches the queue. The ok value is `{action, queue}`.
+- **The worker checks again.** The message carries the input as JSON and a caller snapshot (id plus the one
+  permission the action needs); the worker runs it through the shared pipeline.
+- **An error envelope is final** (`JobFailed`, unrecoverable). Exceptions thrown by the action are retried only
+  as `#[Retry]` says; without it, never.
+- Core attributes on the action:
+  - `#[Queue('reports')]`: one transport per queue (Redis stream `icphp.jobs.reports`); `default` otherwise.
+  - `#[Retry(times: 3, backoff: Backoff::Exponential, delaySeconds: 1)]`.
+  - `#[Timeout(minutes: 30)]`: SIGALRM stops the job (`JobTimedOut`), needs `ext-pcntl`.
+  - `#[Schedule('0 3 * * *')]`: `jobs:work schedule` runs the scheduler, which queues the job as caller
+    `schedule`, granted only that action's permission. A scheduled action must run without input.
+- The outcome log: info `Job <id> done: <envelope>`, error `Job <id> failed: <envelope>`, warning when it threw.
+
+## Public API
+
+- `Job` (implements `Surface`, `id()` = `jobs`): `dispatch(action, values, caller): Outcome`.
+- `Jobs`: `__construct(registry, pipeline, QueueTransports, logger, clock)`, `job()`, `queues()`, `transport(name)`,
+  `bus()`, `events()`, `worker(name, ...names)`, `workCommand()`, `dispatchCommand(caller)`; `Jobs::SCHEDULER` = `schedule`.
+- `DispatchCommand`: `jobs:dispatch <action> --input=<json>`.
+- `QueueTransports` (`forQueue(queue): TransportInterface`), `RedisQueues(dsn)`.
+- `JobPolicy::of(action)`, `JobMessage`, `ScheduledJob`, `JobFailed`, `JobTimedOut`.
+- Messenger parts: `JobHandler`, `ScheduledJobHandler`, `RetryStrategy`, `TimeoutMiddleware`, `JobSchedule`,
+  `ReportOutcomes`, `Transports`, `RetryStrategies`, `NoBuses`.
+
+---
+
+Source: packages/mcp/README.md
+
+# icphp/mcp
+
+The MCP surface of `icphp/actions`: every action exposed to `Icphp\Mcp\Mcp::class` becomes an MCP tool named
+`<space>_<action>` (`billing_refund_payment`), built on php-mcp/server.
+
+```php
+$mcp = new Mcp($registry, new Pipeline($container), $caller, name: 'billing', version: '1.0.0');
+$mcp->serveStdio();                    // stdin/stdout until the client disconnects
+$server = $mcp->server();              // or listen on any php-mcp transport yourself
+```
+
+- The tool's input schema is the action's input DTO (`JsonSchema::forInput`); `readOnlyHint` follows `#[Reads]`.
+- Calls skip php-mcp's handler binding: `ActionDispatcher` runs them through the shared pipeline, so permissions,
+  validation and errors match every other surface.
+- The result is one text item holding the envelope JSON; `isError` is true when `ok` is false.
+- All tools run as the one `Caller` given to `Mcp`: a stdio server is one agent's process.
+- `afterCall:` (an `AfterToolCall`) runs after every tool call, even a failed one, so a long-lived server can clear
+  what the call loaded, such as an ORM's identity map.
+- php-mcp's stdio transport does not run on Windows (non-blocking pipes); use WSL or Docker there.
+
+## Dev tools
+
+Pass an `Icphp\Mcp\DevTools` to `Mcp` and the server also offers read-only tools for the coding agent working on the app:
+`actions_list`, `permissions_list`, `spaces_list` (JSON from `Icphp\Actions\Inspect\Inspector`) and `check` (runs the
+command you give `DevTools`, normally `icphp-core check --format=json`, and returns its report; an exit code of 1 sets
+`isError`). An exposed action whose tool name equals one of these throws. A generated app turns them on with
+`php bin/mcp --dev` and refuses that in production.
+
+## Public API
+
+- `Mcp` (implements `Surface`, `id()` = `mcp`): `hasTool`, `call(tool, arguments): Outcome`, `tool(action): Tool`,
+  `server(?container, logger): Server`, `serveStdio(?container, logger)`.
+- `DevTools`, `DevTool`, `DevToolResult`: the optional dev tools above.
+- `ActionDispatcher`: the php-mcp `Dispatcher` that answers action tools.
+- `EmptyContainer`: the PSR-11 container php-mcp gets when none is given.
+
+---
+
+Source: packages/rest/README.md
+
+# icphp/rest
+
+The REST surface of `icphp/actions`: every action exposed to `Icphp\Rest\Rest::class` is a JSON route, and the
+same types give an OpenAPI 3.1 document.
+
+| Action | Route |
+|---|---|
+| `#[Space('billing')] RefundPayment` | `POST /billing/refund-payment`, JSON body = the input DTO |
+| with `#[Reads]` | `GET /billing/list-payments?field=value` (query values cast to the field types) |
+
+```php
+// public/index.php
+$rest = new Rest($registry, new Pipeline($container), prefix: '/api');
+$request = Request::createFromGlobals();
+$rest->handle($request, $auth->callerFor($request))->send();
+```
+
+## Public API (namespace `Icphp\Rest`)
+
+- `Rest implements Surface`: `new Rest(ActionRegistry, Pipeline, string $prefix = '')`; `id()` is `rest`.
+  - `handle(Request, Caller): Response`: always the JSON envelope of `icphp/actions` with its status
+    (`application/json`). Unknown route or wrong method: 404 `not_found`; broken JSON: 400 `malformed_request`;
+    a repeated query parameter (`a[]=1`): 400.
+  - `routes(): RouteCollection` (symfony/routing, named by action id) for apps that route themselves.
+  - `path(action)`, `method(action)`.
+  - `openApi(title, version): OpenApiDocument`.
+- `OpenApiDocument`: `toJson()` (pretty), `jsonSerialize()`. One operation per action: `operationId` is the
+  camel name, `tags` the space, `x-icphp-action` the id, `x-icphp-access` the permission or `public`; the
+  request body (or query parameters) from the input DTO; 200 with the value schema; one response per error
+  status with its codes (from `#[Status]`), plus 401/403 for guarded actions, 422 and 400.
+- `ErrorCodes`: error codes grouped by status (used by the document).
+
+Authentication is the app's: it turns the request into a `Caller` (`GrantedCaller::anonymous()` when signed out).
+Requires symfony/http-foundation and symfony/routing 7.4 or 8.
+
+---
+
+Source: packages/ui/README.md
+
+# icphp front end
+
+The Astro + Vue template that `icphp add ui` copies into an app's `frontend/` folder. Pages are static HTML; Vue islands call the app's actions through the generated client.
+
+## Commands
+
+- `npm run dev`: Astro dev server; `/rest` is proxied to the PHP app (`ICPHP_API`, default `http://localhost:8000`).
+- `npm run build`: builds into `../public/` (or `ICPHP_PUBLIC_DIR`) next to `index.php`. Only `public/assets/` is cleared first.
+- `npm run check`: `astro check`, `vue-tsc` and ESLint.
+- `php bin/console client:generate frontend/src/client.ts`: regenerates `src/client.ts` after an action changes; `--check` fails when it is stale.
+
+## Calling an action
+
+```vue
+<script setup lang="ts">
+import { billingRefundPayment, useAction } from '../client';
+
+const { form, pending, errors, formError, submit } = useAction(billingRefundPayment, { paymentId: 1, amountCents: 500 });
+</script>
+```
+
+- `errors.<field>` holds the first server message for that field; `formError` holds the rest.
+- Pass `optimistic: (input) => undo` to show the change at once; a failure calls `undo` and shows an error toast.
+- Effects from the server (redirect, toast, reload, emit) run on their own; `ToastRegion` shows toasts.
+
+## Public data at build time
+
+A page reads public data while `astro build` runs, by calling a `#[Reads]` action through the generated client. The result is plain HTML; no JavaScript fetches it.
+
+```astro
+---
+import { buildTimeValue } from '../build-data';
+import { billingListPayments } from '../client';
+
+const paymentIds = await buildTimeValue(billingListPayments, {});
+---
+```
+
+- `ICPHP_API` is the running PHP app to read from (default `http://localhost:8000`). A failed call fails the build.
+- Only public actions work: the build has no session. Per-user data loads in an island after the page shows.

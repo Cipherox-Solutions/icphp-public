@@ -10,7 +10,7 @@ final class Versions
     public const string PHP = '^8.4';
     /** The PHP minor of the generated Docker image. */
     public const string RUNTIME_PHP = '8.4';
-    public const string ICPHP = '^0.1';
+    public const string ICPHP = '^0.2';
     public const string SYMFONY = '^7.4 || ^8.0';
     public const string PEST = '^4.0';
     public const string PHPUNIT = '^12.0';

@@ -110,3 +110,10 @@ test.describe('refund form', () => {
     expect(layout.minFont).toBeGreaterThanOrEqual(12);
   });
 });
+
+test('the build-time data is in the static HTML', async ({ request }) => {
+  // No browser JavaScript runs on a raw request: the ids were read from the billing.list-payments action during `astro build`.
+  const html = await (await request.get('/')).text();
+
+  expect(html).toContain('<span>1, 2</span>');
+});

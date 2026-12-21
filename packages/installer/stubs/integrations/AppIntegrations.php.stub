@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{namespace}}\Infrastructure;
+
+use {{namespace}}\Infrastructure\Mail\MailIntegration;
+use Icphp\Infrastructure\Integrations\Env;
+use Icphp\Infrastructure\Integrations\Integrations;
+
+/** Every third-party integration, configured from the environment. `bin/console integrations:list` shows their state. */
+final readonly class AppIntegrations
+{
+    public static function create(?Env $env = null): Integrations
+    {
+        $env ??= Env::fromProcess();
+
+        return new Integrations(
+            new MailIntegration($env),
+        );
+    }
+}

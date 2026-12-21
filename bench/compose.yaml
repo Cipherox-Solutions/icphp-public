@@ -1,0 +1,60 @@
+# The benchmark stack: the generated app's prod image, Postgres, Redis and k6 on one network, each on its own CPUs so
+# the load generator never steals the app's cores. bench/run.sh sets the variables; run it rather than this file.
+name: ${BENCH_PROJECT:?run bench/run.sh}
+
+services:
+  app:
+    image: ${BENCH_IMAGE:?}
+    command: ["web"]
+    cpuset: ${BENCH_APP_CPUS:-0-3}
+    environment:
+      APP_ENV: production
+      APP_API_TOKEN: ${BENCH_TOKEN:?}
+      DATABASE_URL: postgresql://bench:bench@postgres:5432/bench?serverVersion=17&charset=utf8
+      REDIS_DSN: redis://redis:6379
+    # The variant's knobs (FRANKENPHP_WORKERS, MAX_REQUESTS, ...); unset ones keep the image's defaults.
+    env_file: ${BENCH_ENV_FILE:?}
+    volumes:
+      - ${BENCH_INI:-./ini/none.ini}:/usr/local/etc/php/conf.d/zzz-bench.ini:ro
+      - ./ini:/bench/ini:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  postgres:
+    image: postgres:17-alpine
+    cpuset: ${BENCH_DB_CPUS:-4-5}
+    environment:
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench
+      POSTGRES_DB: bench
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bench"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  k6:
+    image: grafana/k6:1.4.2
+    cpuset: ${BENCH_LOAD_CPUS:-6-11}
+    profiles: [load]
+    environment:
+      BASE_URL: http://app:8000
+      APP_API_TOKEN: ${BENCH_TOKEN:?}
+    volumes:
+      - ./k6.js:/bench/k6.js:ro

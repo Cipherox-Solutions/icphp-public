@@ -1,0 +1,3 @@
+includes:
+    - rules-test.neon
+    - ../../warnings.neon

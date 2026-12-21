@@ -7,3 +7,18 @@ services:
     -
         class: Icphp\Core\PHPStan\Rules\DiscardedResultRule
         tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\TupleReturnRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\UnmappedInputRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\NullableFailureRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\Rules\ServiceStateRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Icphp\Core\PHPStan\MappedInputVisitor
+        tags: [phpstan.parser.richParserNodeVisitor]

@@ -36,4 +36,10 @@ final readonly class DbalPayments implements Payments
 
         return new Payment(new PaymentId($payment->id), new Money($payment->amountCents));
     }
+
+    #[Throws(DbalException::class)]
+    public function add(Payment $payment): void
+    {
+        $this->connection->insert('payments', ['id' => $payment->id->value, 'amount_cents' => $payment->amount->cents]);
+    }
 }

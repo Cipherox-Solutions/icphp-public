@@ -9,6 +9,9 @@
          failOnDeprecation="true"
          failOnNotice="true"
          beStrictAboutOutputDuringTests="true">
+    <php>
+        <ini name="memory_limit" value="1G"/>
+    </php>
     <testsuites>
         <testsuite name="core">
             <directory>tests</directory>

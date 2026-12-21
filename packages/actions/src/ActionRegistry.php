@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Icphp\Actions;
 
 use Icphp\Core\Attribute\Throws;
+use Icphp\Core\Space\SpaceName;
+use Icphp\Core\Space\SpaceRegistry;
 use Icphp\Core\StringList;
 
 /** Every action in the app, by id. Built once per process; surfaces read it, never the attributes. */
@@ -48,6 +50,27 @@ final readonly class ActionRegistry
         }
 
         return self::fromClasses($classes);
+    }
+
+    /** Keeps the actions of enabled spaces; an action in a space without a manifest fails. */
+    public function forSpaces(SpaceRegistry $spaces): self
+    {
+        $kept = [];
+        foreach ($this->actions as $action) {
+            $space = $action->name->space;
+            if (!$spaces->has($space)) {
+                throw InvalidAction::because($action->class, sprintf(
+                    'its space "%s" has no manifest: add Spaces/%2$s/%2$sSpace.php with #[SpaceManifest(\'%1$s\')].',
+                    $space,
+                    SpaceName::toFolder($space),
+                ));
+            }
+            if ($spaces->isEnabled($space)) {
+                $kept[] = $action;
+            }
+        }
+
+        return new self(...$kept);
     }
 
     public function has(string $id): bool

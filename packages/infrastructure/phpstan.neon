@@ -1,0 +1,26 @@
+includes:
+    - vendor/icphp/core/preset.neon
+
+parameters:
+    paths:
+        - src
+        - tests
+    tmpDir: .phpstan-cache
+    additionalConstructors:
+        - PHPUnit\Framework\TestCase::setUp
+    exceptions:
+        # The package's own runtime failures are checked; LogicException subclasses mark misconfiguration.
+        checkedExceptionClasses:
+            - Icphp\Infrastructure\Seeds\SeedingFailed
+            - JsonException
+    ignoreErrors:
+        -
+            identifier: icphp.missingThrows
+            path: tests/*
+        -
+            # Cycle's driver configs are generic and want non-empty-string hosts; neither is expressible without docblocks.
+            identifier: missingType.generics
+            path: tests/Seeds/Ledger/*
+        -
+            identifier: argument.type
+            path: tests/Seeds/Ledger/Cycle*LedgerTest.php

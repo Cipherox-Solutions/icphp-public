@@ -1,0 +1,7 @@
+<?php
+
+declare(strict_types=1);
+
+// Every folder in src/Spaces is a space, and every space is on. List a space here to switch it off:
+// its actions leave every surface and its migrations stop running. Spaces that depend on it must go too.
+return ['disabled' => []];

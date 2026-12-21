@@ -7,7 +7,7 @@ use Icphp\Actions\ActionCacheError;
 use Icphp\Actions\ActionDiscovery;
 use Icphp\Actions\RegistryCache;
 
-// Composer's bin proxy names the autoloader; the fallbacks cover running the file directly.
+// Composer's bin proxy names the autoloader; the guesses below fail when vendor/ holds a symlink (path repositories).
 $autoload = $GLOBALS['_composer_autoload_path'] ?? null;
 $autoloaders = is_string($autoload) ? [$autoload] : [__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'];
 $loaded = false;

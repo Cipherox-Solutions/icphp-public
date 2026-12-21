@@ -8,6 +8,13 @@ use Cycle\Annotated\Entities;
 use Cycle\Annotated\Locator\TokenizerEntityLocator;
 use Cycle\Annotated\MergeColumns;
 use Cycle\Annotated\MergeIndexes;
+use Cycle\Database\Config\DatabaseConfig;
+use Cycle\Database\Config\MySQL\TcpConnectionConfig as MySqlTcp;
+use Cycle\Database\Config\MySQLDriverConfig;
+use Cycle\Database\Config\Postgres\TcpConnectionConfig as PostgresTcp;
+use Cycle\Database\Config\PostgresDriverConfig;
+use Cycle\Database\Config\SQLite\FileConnectionConfig;
+use Cycle\Database\Config\SQLiteDriverConfig;
 use Cycle\Database\DatabaseManager;
 use Cycle\ORM\Factory;
 use Cycle\ORM\ORM;
@@ -22,12 +29,34 @@ use Cycle\Schema\Generator\ResetTables;
 use Cycle\Schema\Generator\SyncTables;
 use Cycle\Schema\Generator\ValidateEntities;
 use Cycle\Schema\Registry;
+use InvalidArgumentException;
 use Spiral\Tokenizer\Config\TokenizerConfig;
 use Spiral\Tokenizer\Tokenizer;
 
 /** Builds the Cycle ORM from the attribute-mapped entities under src/Spaces. */
 final readonly class OrmFactory
 {
+    /** Reads the database URL from config/cycle.php, which reads DATABASE_URL. */
+    public static function fromConfig(string $file): ORMInterface
+    {
+        $config = require $file;
+        if (!is_array($config) || !is_string($config['url'] ?? null)) {
+            throw new InvalidArgumentException($file . ' must return an array with a string "url".');
+        }
+
+        $databases = new DatabaseManager(new DatabaseConfig([
+            'default' => 'default',
+            'databases' => ['default' => ['connection' => 'main']],
+            'connections' => ['main' => self::driver($config['url'])],
+        ]));
+        $orm = self::create($databases);
+        // Reflecting existing SQLite tables leaves a statement open that locks the file for other processes
+        // until this connection's next query; the driver reconnects on demand.
+        $databases->driver('main')->disconnect();
+
+        return $orm;
+    }
+
     public static function create(DatabaseManager $databases): ORMInterface
     {
         $directory = dirname(__DIR__, 2) . '/Spaces';
@@ -48,5 +77,53 @@ final readonly class OrmFactory
         ]);
 
         return new ORM(new Factory($databases), new Schema($schema));
+    }
+
+    /** `postgresql://`, `mysql://` or `sqlite:///var/x.db` (relative to the working directory, as with DBAL; four slashes for an absolute path). */
+    private static function driver(#[\SensitiveParameter] string $url): PostgresDriverConfig|MySQLDriverConfig|SQLiteDriverConfig
+    {
+        // parse_url() refuses `sqlite:///path`; DBAL's parser gives such URLs a host the same way.
+        $parts = parse_url(preg_replace('#^sqlite:///#', 'sqlite://localhost/', $url) ?? $url);
+        if ($parts === false) {
+            throw new InvalidArgumentException('The database URL is not a valid URL.');
+        }
+        $scheme = $parts['scheme'] ?? '';
+        $path = $parts['path'] ?? '';
+        if ($scheme === 'sqlite') {
+            $file = substr($path, 1);
+            if ($file === '') {
+                throw new InvalidArgumentException('The SQLite URL names no file.');
+            }
+
+            return new SQLiteDriverConfig(new FileConnectionConfig($file));
+        }
+
+        $database = ltrim($path, '/');
+        $host = $parts['host'] ?? '';
+        if ($database === '' || $host === '') {
+            throw new InvalidArgumentException('The database URL needs a host and a database name.');
+        }
+        $port = $parts['port'] ?? match ($scheme) {
+            'postgresql', 'postgres' => 5432,
+            'mysql', 'mariadb' => 3306,
+            default => throw new InvalidArgumentException(sprintf('Unsupported database scheme "%s".', $scheme)),
+        };
+        if ($port === 0) {
+            throw new InvalidArgumentException('The database URL has port 0.');
+        }
+        $user = rawurldecode($parts['user'] ?? '');
+        if ($user === '') {
+            $user = null;
+        }
+        $password = rawurldecode($parts['pass'] ?? '');
+        if ($password === '') {
+            $password = null;
+        }
+
+        return match ($scheme) {
+            'postgresql', 'postgres' => new PostgresDriverConfig(new PostgresTcp($database, $host, $port, $user, $password)),
+            'mysql', 'mariadb' => new MySQLDriverConfig(new MySqlTcp($database, $host, $port, 'utf8mb4', $user, $password)),
+            default => throw new InvalidArgumentException(sprintf('Unsupported database scheme "%s".', $scheme)),
+        };
     }
 }

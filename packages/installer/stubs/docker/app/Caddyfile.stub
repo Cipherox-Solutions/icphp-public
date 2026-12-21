@@ -6,10 +6,11 @@
 
 {{#if worker}}
 	frankenphp {
+		# The entrypoint sets both to two per usable CPU; these defaults apply without it.
 		num_threads {$FRANKENPHP_THREADS:8}
 		worker {
 			file /app/public/index.php
-			num {$FRANKENPHP_WORKERS:2}
+			num {$FRANKENPHP_WORKERS:8}
 		}
 	}
 {{#else}}

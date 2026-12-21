@@ -27,6 +27,13 @@ services:
 {{#if redis}}
       REDIS_DSN: redis://redis:6379
 {{/if}}
+{{#if integrations}}
+      # The example mail integration stays off until these are set (bin/console integrations:list).
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_API_KEY: ${MAIL_API_KEY:-}
+{{/if}}
 {{#if sqlService || document || redis}}
     depends_on:
 {{#if sqlService}}
@@ -41,6 +48,10 @@ services:
       redis:
         condition: service_healthy
 {{/if}}
+{{/if}}
+{{#if sqlite}}
+    volumes:
+      - sqlite-data:/app/var/data
 {{/if}}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
@@ -65,6 +76,10 @@ services:
 {{#if redis}}
       REDIS_DSN: redis://redis:6379
 {{/if}}
+{{#if sqlite}}
+    volumes:
+      - sqlite-data:/app/var/data
+{{/if}}
     depends_on:
       app:
         condition: service_healthy
@@ -88,6 +103,10 @@ services:
 {{/if}}
 {{#if redis}}
       REDIS_DSN: redis://redis:6379
+{{/if}}
+{{#if sqlite}}
+    volumes:
+      - sqlite-data:/app/var/data
 {{/if}}
     depends_on:
       app:
@@ -174,7 +193,7 @@ services:
       timeout: 5s
       retries: 10
 {{/if}}
-{{#if postgres || mysql || mariadb || document}}
+{{#if postgres || mysql || mariadb || document || sqlite}}
 
 volumes:
 {{#if postgres}}
@@ -188,5 +207,8 @@ volumes:
 {{/if}}
 {{#if document}}
   mongo-data:
+{{/if}}
+{{#if sqlite}}
+  sqlite-data:
 {{/if}}
 {{/if}}

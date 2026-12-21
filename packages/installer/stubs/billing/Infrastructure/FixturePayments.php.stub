@@ -20,4 +20,9 @@ final readonly class FixturePayments implements Payments
 
         return new Payment($id, new Money($id->value * 1000));
     }
+
+    public function add(Payment $payment): void
+    {
+        throw new \LogicException('FixturePayments is read-only; turn on a database module to store payments.');
+    }
 }

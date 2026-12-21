@@ -11,3 +11,5 @@
 packages/e2e/public/*
 !packages/e2e/public/index.php
 packages/public
+bench/.work
+bench/results
