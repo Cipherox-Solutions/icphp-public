@@ -17,6 +17,7 @@ Ironclad PHP (icphp) is a strict PHP preset. A generated app carries an AGENTS.m
 - [icphp/jobs](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/jobs/README.md): The jobs surface of `icphp/actions`: an action exposed to `Icphp\Jobs\Job::class` runs in the background on Symfony Messenger, Redis (phpredis) by default.
 - [icphp/mcp](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/mcp/README.md): The MCP surface of `icphp/actions`: every action exposed to `Icphp\Mcp\Mcp::class` becomes an MCP tool named `<space>_<action>` (`billing_refund_payment`), built on php-mcp/server.
 - [icphp/rest](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/rest/README.md): The REST surface of `icphp/actions`: every action exposed to `Icphp\Rest\Rest::class` is a JSON route, and the same types give an OpenAPI 3.1 document.
+- [icphp run-file](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/run-file/README.md): Run files are YAML or JSON files that list action calls, the way a CloudFormation template lists resources. They are one more interface over the same actions. Each step becomes the exact call the CLI makes (locally) or the REST surface receives (remotely), so a run file has no logic of its own.
 - [icphp front end](https://github.com/Cipherox-Solutions/icphp-public/blob/main/packages/ui/README.md): The Astro + Vue template that `icphp add ui` copies into an app's `frontend/` folder. Pages are static HTML; Vue islands call the app's actions through the generated client.
 
 ## Optional

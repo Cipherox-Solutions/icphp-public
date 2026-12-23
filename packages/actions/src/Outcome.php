@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Icphp\Actions;
 
 use Icphp\Actions\Effect\EffectList;
+use Icphp\Core\Attribute\Throws;
 
 /**
  * What a call produced, in the one envelope every surface returns:
@@ -60,6 +61,39 @@ final readonly class Outcome
     public static function notFound(string $reason): self
     {
         return self::error(OutcomeKind::NotFound, 404, 'not_found', $reason, null, new EffectList());
+    }
+
+    /** An envelope received from another process (a REST response), checked field by field. */
+    #[Throws(MalformedEnvelope::class)]
+    public static function fromEnvelope(\stdClass $envelope): self
+    {
+        $ok = $envelope->ok ?? null;
+        $status = $envelope->status ?? null;
+        if (!is_bool($ok) || !is_int($status) || !is_array($envelope->effects ?? null)) {
+            throw new MalformedEnvelope('An envelope needs a boolean "ok", an integer "status" and an "effects" list.');
+        }
+        if ($ok) {
+            if (!property_exists($envelope, 'value')) {
+                throw new MalformedEnvelope('An ok envelope needs a "value".');
+            }
+
+            return new self(OutcomeKind::Ok, $status, clone $envelope);
+        }
+        $error = $envelope->error ?? null;
+        $code = $error instanceof \stdClass ? ($error->code ?? null) : null;
+        if (!is_string($code)) {
+            throw new MalformedEnvelope('A failed envelope needs an "error" object with a string "code".');
+        }
+        $kind = match ($code) {
+            'invalid_input' => OutcomeKind::Invalid,
+            'unauthenticated' => OutcomeKind::Unauthenticated,
+            'forbidden' => OutcomeKind::Denied,
+            'malformed_request' => OutcomeKind::Malformed,
+            'not_found' => OutcomeKind::NotFound,
+            default => OutcomeKind::Failed,
+        };
+
+        return new self($kind, $status, clone $envelope);
     }
 
     public function isOk(): bool

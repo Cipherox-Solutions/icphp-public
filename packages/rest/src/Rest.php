@@ -71,7 +71,7 @@ final readonly class Rest implements Surface
 
     public function method(ActionDefinition $action): string
     {
-        return $action->reads ? 'GET' : 'POST';
+        return $action->httpMethod();
     }
 
     /** Runs the request as the caller the app authenticated. Every answer, refusals included, is the JSON envelope. */

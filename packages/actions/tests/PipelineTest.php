@@ -112,6 +112,38 @@ final class PipelineTest extends TestCase
         self::assertTrue($this->pipeline->invoke($call)->isOk());
     }
 
+    public function testPlansWithoutEffects(): void
+    {
+        $prepare = fn (string $json): \Icphp\Actions\Call => $this->pipeline->prepare(
+            ActionReader::read(RefundPayment::class),
+            Input::fromJson($json),
+            GrantedCaller::of('u1', 'billing.refund'),
+        );
+
+        self::assertJsonStringEqualsJsonString(
+            '{"ok":true,"status":200,"value":{"paymentId":1,"refundedCents":100,"state":"pending"},"effects":[]}',
+            $this->pipeline->plan($prepare('{"paymentId":1,"amountCents":100}'))->toJson(),
+        );
+        self::assertSame(409, $this->pipeline->plan($prepare('{"paymentId":2,"amountCents":9000}'))->status);
+        self::assertSame(422, $this->pipeline->plan($prepare('{"paymentId":"x"}'))->status);
+    }
+
+    public function testRefusesToPlanAnActionWithoutPlan(): void
+    {
+        $call = $this->pipeline->prepare(ActionReader::read(ListPayments::class), Input::none(), GrantedCaller::anonymous());
+
+        $this->expectException(\LogicException::class);
+        $this->pipeline->plan($call);
+    }
+
+    public function testReportsInputErrorsWithoutAPermissionCheck(): void
+    {
+        $action = ActionReader::read(RefundPayment::class);
+
+        self::assertCount(0, $this->pipeline->inputErrors($action, Input::fromJson('{"paymentId":1,"amountCents":1}')));
+        self::assertTrue($this->pipeline->inputErrors($action, Input::fromJson('{"paymentId":"x"}'))->has('paymentId'));
+    }
+
     private function refund(mixed $values, GrantedCaller $caller): \Icphp\Actions\Outcome
     {
         return $this->pipeline->run(ActionReader::read(RefundPayment::class), Input::fromValues($values), $caller);

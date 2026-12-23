@@ -8,7 +8,7 @@ use Icphp\Core\Attribute\Throws;
 use Icphp\Core\Process\Process;
 use Icphp\Core\StringList;
 
-/** Runs PHPStan with its JSON error format and reads the result. */
+/** Runs PHPStan with its JSON error format and reads the result; given files, it analyses just those. */
 final readonly class PhpstanRunner
 {
     public function __construct(private string $root, private string $configuration, private string $binary)
@@ -16,7 +16,7 @@ final readonly class PhpstanRunner
     }
 
     #[Throws(PhpstanFailed::class)]
-    public function run(): PhpstanResult
+    public function run(StringList $files = new StringList()): PhpstanResult
     {
         if (!is_file($this->binary)) {
             throw new PhpstanFailed(sprintf('The check needs PHPStan at %s: composer require --dev phpstan/phpstan', $this->binary));
@@ -32,6 +32,7 @@ final readonly class PhpstanRunner
             '--error-format=json',
             '--no-progress',
             '--memory-limit=1G',
+            ...$files,
         ));
         if (!in_array($result->exitCode, [0, 1], true)) {
             throw new PhpstanFailed("PHPStan could not run:\n" . $result->output());

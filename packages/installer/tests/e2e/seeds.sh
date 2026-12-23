@@ -24,6 +24,37 @@ $output" ;;
 
 composer install -d "$PACKAGES/installer" --no-progress --quiet
 
+# agent_hooks <app> <name>: pipes Claude Code hook input into the generated hooks, as the agent would.
+agent_hooks() {
+  hook_app=$1
+  hook_name=$2
+  edit() {
+    printf '{"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"%s"}}' "$1" |
+      CLAUDE_PROJECT_DIR="$hook_app" bash "$hook_app/.claude/hooks/after-edit.sh" 2>&1
+  }
+
+  clean="$hook_app/src/Spaces/Billing/Actions/RefundPayment.php"
+  for run_label in cold warm; do
+    started=$(php -r 'echo hrtime(true);')
+    output=$(edit "$clean") || fail "after-edit hook failed on a clean file:
+$output"
+    finished=$(php -r 'echo hrtime(true);')
+    [ -z "$output" ] || fail "after-edit hook printed on a clean file: $output"
+    echo "single-file check ($run_label): $(( (finished - started) / 1000000 )) ms"
+  done
+
+  output=$(edit "$hook_app/README.md") || fail "after-edit hook failed on a non-PHP file: $output"
+  printf '<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nclass Bad\n{\n}\n' >"$hook_app/src/Bad.php"
+  status=0
+  output=$(edit "$hook_app/src/Bad.php") || status=$?
+  [ "$status" -eq 2 ] || fail "after-edit hook exited $status on a bad file, expected 2:
+$output"
+  case $output in *icphp.classNotFinal*) ;; *) fail "after-edit hook did not name icphp.classNotFinal:
+$output" ;; esac
+  rm "$hook_app/src/Bad.php"
+  echo "hooks ok $hook_name"
+}
+
 run() {
   CONFIG=$1
   shift
@@ -54,6 +85,7 @@ run() {
 
   output=$(php .cli/console check 2>&1) || fail "check failed on the generated app:
 $output"
+  agent_hooks "$app" "$CONFIG"
   cd /
   echo "ok $CONFIG"
 }

@@ -28,7 +28,7 @@ Ironclad PHP is not on Packagist or npm. Composer installs it straight from this
 
 ```bash
 composer global config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
-composer global require icphp/framework:^0.2
+composer global require icphp/framework:^0.3
 icphp new my-app --kit=full --ui
 ```
 
@@ -38,7 +38,7 @@ To add Ironclad PHP to an existing project instead:
 
 ```bash
 composer config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
-composer require icphp/framework:^0.2
+composer require icphp/framework:^0.3
 ```
 
 ## Packages
@@ -53,12 +53,13 @@ composer require icphp/framework:^0.2
 | [`icphp/cli`](packages/cli/README.md) | Actions as console commands |
 | [`icphp/mcp`](packages/mcp/README.md) | Actions as MCP tools |
 | [`icphp/jobs`](packages/jobs/README.md) | Actions as Symfony Messenger jobs on Redis, with schedules |
-| [`icphp/client`](packages/client/README.md) | The TypeScript client generator and the `@icphp/client` runtime |
+| [`icphp/client`](packages/client/README.md) | The TypeScript client generator and the `@icphp/client` runtime, a PHP REST client |
+| [`icphp/run-file`](packages/run-file/README.md) | Actions from YAML or JSON run files, locally or against a remote app |
 | [`icphp/installer`](packages/installer/README.md) | `icphp new` and `icphp add` |
 
 ## Versions
 
-Releases are git tags (`v0.2.0`); changes are in [CHANGELOG.md](CHANGELOG.md). Until 1.0, a minor version may break the API.
+Releases are git tags (`v0.3.0`); changes are in [CHANGELOG.md](CHANGELOG.md). Until 1.0, a minor version may break the API.
 
 ## Contributing
 
@@ -134,6 +135,9 @@ surface (deny by default) and the PHPStan rule `icphp.actionWithoutAccess` repor
 `__invoke` takes at most one input DTO and one `Effect\Effects`, both by class type, and declares a return
 type: a generated `<X>Result` (error enum or error DTO), a DTO, a List or Map, a scalar or `void`.
 
+An action may also have a public `plan()` that takes the same input DTO, has no `Effects`, and returns the same type:
+what the action would do, without doing it. Run files call it for `--plan`.
+
 ### Names
 
 `ActionName` (`space`, `slug`), from `#[Space('billing')]` and class `RefundPayment`:
@@ -167,7 +171,9 @@ type: a generated `<X>Result` (error enum or error DTO), a DTO, a List or Map, a
 - `Input`: `none()`, `fromValues(mixed)` (strict types), `fromJson(string)`, `fromText(StringMap)` (CLI options
   and query strings: `"5"` maps to an `int`).
 - `Pipeline(ContainerInterface)`: `run(ActionDefinition, Input, Caller): Outcome`; or `prepare()` (permission and
-  validation, returns a `Call`) then `invoke(Call)`, which jobs use to refuse bad calls before queuing.
+  validation, returns a `Call`) then `invoke(Call)`, which jobs use to refuse bad calls before queuing. `plan(Call)`
+  calls the action's `plan()`; `inputErrors(ActionDefinition, Input)` validates input without a permission check.
+- `Outcome::fromEnvelope(stdClass)` reads an envelope back (`MalformedEnvelope` when it is not one).
 - `AutowireContainer`: a small PSR-11 container (constructor autowiring, `with(id, object)`), for apps without one.
 - `Surface` interface: `static id(): string`; each surface package ships one (`Icphp\Rest\Rest`, ...).
 
@@ -298,6 +304,12 @@ const { form, pending, errors, formError, result, submit } = useAction(billingRe
 
 `errors` holds the first message per field; errors for keys outside the form, and failures that are not about a field,
 land in `formError`. A submit while one is pending returns the pending one.
+
+## PHP client
+
+`Icphp\Client\RestClient` calls another icphp app's REST surface from PHP, with symfony/http-client:
+`new RestClient($http, 'https://app.example.com', '/rest')->withBearer($token)->call($action, $input)` returns the
+action's `Outcome`. A reply that is not an envelope throws `RestCallFailed`. Run files use it for `--remote`.
 
 ## Tests
 
@@ -533,6 +545,7 @@ runs a command without a shell; the watcher and the warnings pass use it.
 | `generate` | Write every `<X>List`/`<X>Map`/`<X>Result` the code names; delete orphans. | 1 on a source error |
 | `check` | Like `generate` without writing. | 1 when stale, missing or orphaned |
 | `check --format=json [--configuration=phpstan.neon] [--phpstan=vendor/bin/phpstan]` | The generated-types check plus PHPStan, as one JSON report `{ok, count, diagnostics[{rule, source, file, line, message, hint}], errors[]}`. Each `rule` is a PHPStan identifier (`icphp.*` for the preset's) or `icphp.staleGenerated`, and `hint` says how to fix it; made for coding agents. | 1 unless clean, on a usage error or when PHPStan cannot run |
+| `check [--format=json] [--hook] [--configuration=phpstan.neon] [--phpstan=vendor/bin/phpstan] FILE...` | PHPStan with the project config on just those files (paths inside the project, else an error), skipping the generated-types scan; the result cache keeps one file to a few seconds. `--format=json` keeps the report above. `--hook` prints only the problems, one line each (`file:line rule: message Fix: hint`) on stderr and nothing when clean, for agent hooks. | `--hook`: 2 on any problem, 0 when clean; otherwise as above |
 | `watch [--interval=500]` | On save: Rector safe fixes on the saved file, then `generate`. | runs until stopped |
 | `warnings [--configuration=phpstan.neon]` | Advisory PHPStan pass with the warning rules. | 0 (1 only if PHPStan crashes) |
 
@@ -638,7 +651,7 @@ Ironclad PHP is not on Packagist; Composer installs it from GitHub. The installe
 
 ```
 composer global config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
-composer global require icphp/framework:^0.2
+composer global require icphp/framework:^0.3
 ```
 
 Generated apps require `icphp/framework` from the same repository, and the front end installs `@icphp/client` from the
@@ -850,6 +863,76 @@ $rest->handle($request, $auth->callerFor($request))->send();
 
 Authentication is the app's: it turns the request into a `Caller` (`GrantedCaller::anonymous()` when signed out).
 Requires symfony/http-foundation and symfony/routing 7.4 or 8.
+
+---
+
+Source: packages/run-file/README.md
+
+# icphp run-file
+
+Run files are YAML or JSON files that list action calls, the way a CloudFormation template lists resources. They are one
+more interface over the same actions. Each step becomes the exact call the CLI makes (locally) or the REST surface
+receives (remotely), so a run file has no logic of its own.
+
+## Example
+
+```yaml
+# yaml-language-server: $schema=./run.schema.json
+version: 1
+vars:
+  payment: 1
+  reason: duplicate charge
+defaults:
+  billing.refund-payment:          # deep-merged under every step of this action
+    reason: ${reason}
+steps:
+  - name: Refund part of the payment
+    action: billing.refund-payment
+    input:
+      paymentId: ${payment}        # a whole-value placeholder keeps the variable's type (int here)
+      amountCents: 500
+  - action: billing.refund-payment
+    input: { paymentId: "${payment}", amountCents: 200 }
+```
+
+```sh
+bin/console file:run run/refunds.yaml                     # run as the console's caller
+bin/console file:run run/refunds.yaml --var payment=2     # set a declared variable (read as YAML: 2 is an int)
+bin/console file:run run/refunds.yaml --plan              # dry run
+ICPHP_REMOTE_TOKEN=... bin/console file:run run/refunds.yaml --remote=https://app.example.com --prefix=/rest
+bin/console file:schema --out=run.schema.json             # the run file's JSON Schema, for editors
+bin/console file:schema billing.refund-payment            # one action's input schema
+```
+
+- Wire it into an app's console: `new RunFiles($registry, $pipeline, $caller)->addTo($application);`.
+- The output is JSON: `{"ok": true, "steps": [{"path", "name", "action", "status", "outcome"}]}`, where `outcome` is
+  the action's envelope. The exit code is 0 only when every step is ok.
+
+## Format
+
+- `version: 1` (required), `vars` (name → scalar), `defaults` (action id → partial input), `steps` (required, at
+  least one).
+- A step is `{action, name?, input?}`. Its input is the action's defaults with the step's input deep-merged over them.
+- `${name}` as a whole value is replaced by the variable with its type. Inside a longer string the value is
+  interpolated as text. `$${` writes a literal `${`.
+- In YAML flow style (`{ ... }`) quote a placeholder: `"${payment}"`. Unquoted, `{` starts a nested mapping. Block
+  style needs no quotes.
+- Only declared `vars` can be set with `--var`, and every placeholder must name a declared variable.
+
+## Validation and running
+
+- The whole file is checked before anything runs. Problems come with paths such as `steps[1].input.amountCents`:
+  - its structure and the schema;
+  - unknown actions and undeclared variables;
+  - every step's input, through the same mapper as the CLI and REST;
+  - locally, every step's permission.
+- One problem or refusal means nothing runs.
+- Steps run in order and stop at the first that is not ok; the rest are reported as `skipped`.
+- Local runs use the actions exposed to the CLI. Remote runs use the actions exposed to REST and send them with
+  `Icphp\Client\RestClient`. The bearer token comes only from `ICPHP_REMOTE_TOKEN`.
+- `--plan` checks every step and, for an action with a public `plan()` method, calls it instead of `__invoke()`.
+  `plan()` takes the same input and returns the same result type, with no effects. Steps of other actions are
+  reported as `checked`. A remote plan only validates, and reports the request each step would send.
 
 ---
 

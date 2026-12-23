@@ -1,6 +1,6 @@
 # Full test suites on a copy of the source baked into the image (never a bind mount).
 #   docker compose -f compose.test.yaml run --rm --build core-php84
-#   docker compose -f compose.test.yaml run --rm --build actions-php85   (also cli, rest, mcp, jobs, client)
+#   docker compose -f compose.test.yaml run --rm --build actions-php85   (also cli, rest, mcp, jobs, client, run-file)
 #   docker compose -f compose.test.yaml run --rm --build e2e-php84       (starts redis first)
 #   docker compose -f compose.test.yaml run --rm --build infrastructure-php84   (starts postgres, mysql, mongo first)
 #   docker compose -f compose.test.yaml run --rm --build installer-e2e   (generated apps: migrate, seed, integrations:list)
@@ -86,6 +86,12 @@ services:
   client-php85:
     <<: *package
     build: {<<: *package-build, args: {PHP_VERSION: "8.5", PACKAGE: client}}
+  run-file-php84:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.4", PACKAGE: run-file}}
+  run-file-php85:
+    <<: *package
+    build: {<<: *package-build, args: {PHP_VERSION: "8.5", PACKAGE: run-file}}
   infrastructure-php84:
     <<: *infrastructure
     build: {<<: *package-build, target: infrastructure, args: {PHP_VERSION: "8.4"}}

@@ -12,6 +12,7 @@ use Icphp\Actions\Tests\Fixture\Billing\Payments;
 use Icphp\Actions\Tests\Fixture\Billing\RefundPayment;
 use Icphp\Actions\Tests\Fixture\Billing\RefundRequest;
 use Icphp\Actions\Tests\Fixture\Invalid\ForeignPermission;
+use Icphp\Actions\Tests\Fixture\Invalid\MismatchedPlan;
 use Icphp\Actions\Tests\Fixture\Invalid\NoSpace;
 use Icphp\Actions\Tests\Fixture\Invalid\ScalarParameter;
 use Icphp\Actions\Tests\Fixture\TestSurface;
@@ -31,6 +32,7 @@ final class ActionReaderTest extends TestCase
         self::assertFalse($action->reads);
         self::assertSame(RefundRequest::class, $action->inputClass);
         self::assertTrue($action->takesEffects);
+        self::assertTrue($action->plans);
         self::assertTrue($action->isExposedTo(TestSurface::class));
         self::assertSame([All::class], $action->surfaces->toArray());
     }
@@ -43,6 +45,7 @@ final class ActionReaderTest extends TestCase
         self::assertTrue($action->reads);
         self::assertNull($action->inputClass);
         self::assertFalse($action->takesEffects);
+        self::assertFalse($action->plans);
         self::assertTrue($action->isExposedTo(TestSurface::class));
         self::assertFalse($action->isExposedTo(All::class . 'Other'));
     }
@@ -68,6 +71,7 @@ final class ActionReaderTest extends TestCase
         yield 'no space' => [NoSpace::class, "#[Space('name')]"];
         yield 'foreign permission' => [ForeignPermission::class, 'must start with its space, "billing."'];
         yield 'scalar parameter' => [ScalarParameter::class, 'must be the input DTO or Effects'];
+        yield 'plan with another input' => [MismatchedPlan::class, 'plan() takes exactly the input of __invoke()'];
         yield 'not an action' => [Payments::class, 'no #[Action] attribute'];
     }
 }

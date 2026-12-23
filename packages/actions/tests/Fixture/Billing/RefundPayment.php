@@ -21,7 +21,8 @@ final readonly class RefundPayment
     {
     }
 
-    public function __invoke(RefundRequest $request, Effects $effects): RefundResult
+    /** What a refund would do, without doing it: the same checks, a pending refund. */
+    public function plan(RefundRequest $request): RefundResult
     {
         if ($request->amountCents <= 0) {
             return RefundResult::err(RefundError::InvalidAmount);
@@ -32,6 +33,16 @@ final readonly class RefundPayment
         }
         if ($request->amountCents > $this->payments->amounts->get($key)) {
             return RefundResult::err(RefundError::ExceedsPayment);
+        }
+
+        return RefundResult::ok(new Refund($request->paymentId, $request->amountCents, RefundState::Pending));
+    }
+
+    public function __invoke(RefundRequest $request, Effects $effects): RefundResult
+    {
+        $plan = $this->plan($request);
+        if ($plan->isErr()) {
+            return $plan;
         }
         $effects->toast('Refunded.');
 

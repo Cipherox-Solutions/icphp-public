@@ -1,6 +1,6 @@
 {
     "name": "icphp/client",
-    "description": "Ironclad PHP client generator: a typed TypeScript client for the actions exposed to REST, for @icphp/client.",
+    "description": "Ironclad PHP clients: a typed TypeScript client generator for @icphp/client, and a PHP REST client for the actions exposed to REST.",
     "type": "library",
     "license": "Apache-2.0",
     "keywords": [
@@ -15,6 +15,7 @@
         "icphp/core": "@dev",
         "icphp/rest": "@dev",
         "symfony/console": "^7.4 || ^8.0",
+        "symfony/http-client": "^7.4 || ^8.0",
         "symfony/http-foundation": "^7.4 || ^8.0",
         "symfony/routing": "^7.4 || ^8.0"
     },
@@ -47,7 +48,8 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Icphp\\Client\\Tests\\": "php/tests/"
+            "Icphp\\Client\\Tests\\": "php/tests/",
+            "Icphp\\Actions\\Tests\\Fixture\\": "../actions/tests/Fixture/"
         }
     },
     "scripts": {

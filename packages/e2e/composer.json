@@ -4,15 +4,16 @@
     "type": "project",
     "license": "Apache-2.0",
     "require": {
-        "php": ">=8.4",
         "ext-redis": "*",
+        "php": ">=8.4",
         "icphp/actions": "@dev",
         "icphp/cli": "@dev",
         "icphp/client": "@dev",
         "icphp/core": "@dev",
         "icphp/jobs": "@dev",
         "icphp/mcp": "@dev",
-        "icphp/rest": "@dev"
+        "icphp/rest": "@dev",
+        "icphp/run-file": "@dev"
     },
     "require-dev": {
         "ergebnis/phpstan-rules": "^2.19",
@@ -51,6 +52,10 @@
         {
             "type": "path",
             "url": "../client"
+        },
+        {
+            "type": "path",
+            "url": "../run-file"
         }
     ],
     "autoload": {

@@ -55,6 +55,7 @@ final readonly class ActionReader
             }
         }
         $invoke = self::invoke($class);
+        $inputClass = self::inputClass($class, $invoke);
 
         return new ActionDefinition(
             class: $reflection->getName(),
@@ -64,8 +65,9 @@ final readonly class ActionReader
             isPublic: $isPublic,
             surfaces: $surfaces,
             reads: $reflection->getAttributes(Reads::class) !== [] || $invoke->getAttributes(Reads::class) !== [],
-            inputClass: self::inputClass($class, $invoke),
+            inputClass: $inputClass,
             takesEffects: self::takesEffects($invoke),
+            plans: self::plans($class, $inputClass),
         );
     }
 
@@ -114,6 +116,27 @@ final readonly class ActionReader
         }
 
         return null;
+    }
+
+    /** An optional plan() describes what __invoke() would do, for dry runs; it takes the same input and no Effects. */
+    private static function plans(string $class, ?string $inputClass): bool
+    {
+        if (!method_exists($class, 'plan')) {
+            return false;
+        }
+        $method = new \ReflectionMethod($class, 'plan');
+        if (!$method->isPublic() || $method->isStatic() || !$method->hasReturnType()) {
+            throw InvalidAction::because($class, 'plan() must be public, not static, and declare its return type.');
+        }
+        $parameters = $method->getParameters();
+        $expected = $inputClass === null ? 0 : 1;
+        if (count($parameters) !== $expected || ($inputClass !== null && self::className($parameters[0]) !== $inputClass)) {
+            throw InvalidAction::because($class, $inputClass === null
+                ? 'plan() takes no parameters, like __invoke().'
+                : sprintf('plan() takes exactly the input of __invoke(), %s.', $inputClass));
+        }
+
+        return true;
     }
 
     private static function takesEffects(\ReflectionMethod $invoke): bool

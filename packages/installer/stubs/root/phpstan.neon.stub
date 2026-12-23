@@ -8,6 +8,7 @@ includes:
 {{/if}}
 
 parameters:
+    tmpDir: .phpstan.cache
     paths:
         - src
     bootstrapFiles:

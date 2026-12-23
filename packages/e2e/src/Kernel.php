@@ -17,6 +17,7 @@ use Icphp\Jobs\Jobs;
 use Icphp\Jobs\RedisQueues;
 use Icphp\Mcp\Mcp;
 use Icphp\Rest\Rest;
+use Icphp\RunFile\RunFiles;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -66,6 +67,7 @@ final readonly class Kernel
             'jobs:dispatch' => fn (): Command => $this->jobs($logger)->dispatchCommand($caller),
         ]));
         $application->addCommand(new GenerateCommand(new TypeScriptClient($this->registry, $this->rest())));
+        new RunFiles($this->registry, $this->pipeline, $caller)->addTo($application);
 
         return $application;
     }

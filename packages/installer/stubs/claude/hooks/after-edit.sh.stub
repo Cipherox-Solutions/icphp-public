@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Claude Code PostToolUse hook: checks the PHP file the agent just edited, like an editor's problems panel.
+# Reads the hook's JSON from stdin. Exit 2 hands the problems (rule id, line, message, fix) back to the model.
+set -uo pipefail
+
+input="$(cat)"
+if command -v jq >/dev/null 2>&1; then
+  file="$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty')"
+else
+  file="$(printf '%s' "$input" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\(\([^"\\]\|\\.\)*\)".*/\1/p' | head -n 1 | sed 's#\\\\#/#g; s#\\/#/#g')"
+fi
+
+case "$file" in
+  *.php) ;;
+  *) exit 0 ;;
+esac
+
+root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+if command -v cygpath >/dev/null 2>&1; then
+  file="$(cygpath -u "$file")"
+  root="$(cygpath -u "$root")"
+fi
+case "$file" in
+  /*)
+    case "$file" in
+      "$root"/*) file="${file#"$root"/}" ;;
+      *) exit 0 ;;
+    esac
+    ;;
+esac
+case "$file" in
+  vendor/* | .cli/*) exit 0 ;;
+esac
+[ -f "$root/$file" ] || exit 0
+
+output="$(cd "$root" && ./{{name}} check:file "$file" 2>&1)"
+status=$?
+if [ "$status" -ne 0 ]; then
+  printf '%s\n' "$output" >&2
+  exit "$status"
+fi

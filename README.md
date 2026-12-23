@@ -20,7 +20,7 @@ Ironclad PHP is not on Packagist or npm. Composer installs it straight from this
 
 ```bash
 composer global config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
-composer global require icphp/framework:^0.2
+composer global require icphp/framework:^0.3
 icphp new my-app --kit=full --ui
 ```
 
@@ -30,7 +30,7 @@ To add Ironclad PHP to an existing project instead:
 
 ```bash
 composer config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
-composer require icphp/framework:^0.2
+composer require icphp/framework:^0.3
 ```
 
 ## Packages
@@ -45,12 +45,13 @@ composer require icphp/framework:^0.2
 | [`icphp/cli`](packages/cli/README.md) | Actions as console commands |
 | [`icphp/mcp`](packages/mcp/README.md) | Actions as MCP tools |
 | [`icphp/jobs`](packages/jobs/README.md) | Actions as Symfony Messenger jobs on Redis, with schedules |
-| [`icphp/client`](packages/client/README.md) | The TypeScript client generator and the `@icphp/client` runtime |
+| [`icphp/client`](packages/client/README.md) | The TypeScript client generator and the `@icphp/client` runtime, a PHP REST client |
+| [`icphp/run-file`](packages/run-file/README.md) | Actions from YAML or JSON run files, locally or against a remote app |
 | [`icphp/installer`](packages/installer/README.md) | `icphp new` and `icphp add` |
 
 ## Versions
 
-Releases are git tags (`v0.2.0`); changes are in [CHANGELOG.md](CHANGELOG.md). Until 1.0, a minor version may break the API.
+Releases are git tags (`v0.3.0`); changes are in [CHANGELOG.md](CHANGELOG.md). Until 1.0, a minor version may break the API.
 
 ## Contributing
 

@@ -1,0 +1,85 @@
+{
+    "name": "icphp/run-file",
+    "description": "Ironclad PHP run files: a YAML or JSON list of action calls, validated against a generated JSON Schema and run in-process or over REST.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": [
+        "strict",
+        "actions",
+        "yaml",
+        "json-schema",
+        "declarative"
+    ],
+    "require": {
+        "php": ">=8.4",
+        "icphp/actions": "@dev",
+        "icphp/cli": "@dev",
+        "icphp/client": "@dev",
+        "icphp/core": "@dev",
+        "icphp/rest": "@dev",
+        "symfony/console": "^7.4 || ^8.0",
+        "symfony/http-client": "^7.4 || ^8.0",
+        "symfony/yaml": "^7.4 || ^8.0"
+    },
+    "require-dev": {
+        "ergebnis/phpstan-rules": "^2.19",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^12.0 || ^13.0",
+        "shipmonk/phpstan-rules": "^4.0"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../core"
+        },
+        {
+            "type": "path",
+            "url": "../actions"
+        },
+        {
+            "type": "path",
+            "url": "../cli"
+        },
+        {
+            "type": "path",
+            "url": "../rest"
+        },
+        {
+            "type": "path",
+            "url": "../client"
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Icphp\\RunFile\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Icphp\\RunFile\\Tests\\": "tests/",
+            "Icphp\\Actions\\Tests\\Fixture\\": "../actions/tests/Fixture/",
+            "Icphp\\Client\\Tests\\": "../client/php/tests/"
+        }
+    },
+    "scripts": {
+        "test": [
+            "@phpunit",
+            "@phpstan",
+            "@types"
+        ],
+        "phpunit": "phpunit",
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+        "types": "icphp-core check"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.4.0"
+        },
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        }
+    }
+}

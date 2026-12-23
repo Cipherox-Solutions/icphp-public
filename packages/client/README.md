@@ -43,6 +43,12 @@ const { form, pending, errors, formError, result, submit } = useAction(billingRe
 `errors` holds the first message per field; errors for keys outside the form, and failures that are not about a field,
 land in `formError`. A submit while one is pending returns the pending one.
 
+## PHP client
+
+`Icphp\Client\RestClient` calls another icphp app's REST surface from PHP, with symfony/http-client:
+`new RestClient($http, 'https://app.example.com', '/rest')->withBearer($token)->call($action, $input)` returns the
+action's `Outcome`. A reply that is not an envelope throws `RestCallFailed`. Run files use it for `--remote`.
+
 ## Tests
 
 `composer test` (generator, snapshot in `php/tests/snapshots/client.ts`) and `npm test` (tsc, eslint, vitest, build); the

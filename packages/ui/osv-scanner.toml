@@ -1,0 +1,24 @@
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+reason = "domutils 3.2.2 is a build-time dependency (astro > svgo 4.1 > css-select 6, which needs ^3); the fix is 4.1.0, a new major under 30 days old."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+reason = "domutils 3.2.2 is a build-time dependency (astro > svgo 4.1 > css-select 6, which needs ^3); the fix is 4.1.0, a new major under 30 days old."
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+reason = "domutils 3.2.2 is a build-time dependency (astro > svgo 4.1 > css-select 6, which needs ^3); the fix is 4.1.0, a new major under 30 days old."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+reason = "domutils 3.2.2 is a build-time dependency (astro > svgo 4.1 > css-select 6, which needs ^3); the fix is 4.1.0, a new major under 30 days old."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+reason = "domutils 3.2.2 is a build-time dependency (astro > svgo 4.1 > css-select 6, which needs ^3); the fix is 4.1.0, a new major under 30 days old."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+reason = "domutils 3.2.2 is a build-time dependency (astro > svgo 4.1 > css-select 6, which needs ^3); the fix is 4.1.0, a new major under 30 days old."
+

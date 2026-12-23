@@ -148,6 +148,46 @@ final class EndToEndTest extends TestCase
         self::assertSame(1, substr_count($worker->output, 'refund-payment done'));
     }
 
+    public function testRunFile(): void
+    {
+        $ok = self::console('admin', 'file:run', 'run/refunds.yaml');
+        self::assertSame(0, $ok->exitCode, $ok->output);
+        self::assertSame(2, substr_count($ok->output, '"status": "ran"'), $ok->output);
+
+        $refused = self::console('viewer', 'file:run', 'run/refunds.yaml');
+        self::assertSame(1, $refused->exitCode);
+        self::assertSame(2, substr_count($refused->output, '"status": "refused"'), $refused->output);
+
+        $unknown = self::console('admin', 'file:run', 'run/refunds.yaml', '--var', 'payment=3', '--plan');
+        self::assertSame(1, $unknown->exitCode);
+        self::assertSame(2, substr_count($unknown->output, '"code": "unknown_payment"'), $unknown->output);
+
+        $plan = self::console('admin', 'file:run', 'run/refunds.yaml', '--plan');
+        self::assertSame(0, $plan->exitCode, $plan->output);
+        self::assertSame(2, substr_count($plan->output, '"state": "pending"'), $plan->output);
+
+        $invalid = self::console('admin', 'file:run', 'run/refunds.yaml', '--var', 'amount=1');
+        self::assertSame(1, $invalid->exitCode);
+        self::assertStringContainsString('"path": "vars.amount"', $invalid->output);
+
+        $schema = self::console('', 'file:schema');
+        self::assertSame(0, $schema->exitCode, $schema->output);
+        self::assertStringContainsString('"billing.refund-payment"', $schema->output);
+    }
+
+    public function testRunFileOnARemoteApp(): void
+    {
+        $remote = ['file:run', 'run/refunds.yaml', '--remote=http://' . self::HOST, '--prefix=/rest'];
+
+        $ok = self::remoteConsole('admin-token', ...$remote);
+        self::assertSame(0, $ok->exitCode, $ok->output);
+        self::assertSame(2, substr_count($ok->output, '"status": "ran"'), $ok->output);
+
+        $refused = self::remoteConsole('viewer-token', ...$remote);
+        self::assertSame(1, $refused->exitCode);
+        self::assertStringContainsString('"status": 403', $refused->output);
+    }
+
     private static function environment(string $name, string $default): string
     {
         $value = getenv($name);
@@ -157,8 +197,20 @@ final class EndToEndTest extends TestCase
 
     private static function console(string $caller, string ...$arguments): ConsoleRun
     {
+        return self::consoleWith($caller, '', ...$arguments);
+    }
+
+    /** The console with no caller of its own, sending ICPHP_REMOTE_TOKEN to the app it runs against. */
+    private static function remoteConsole(string $token, string ...$arguments): ConsoleRun
+    {
+        return self::consoleWith('', $token, ...$arguments);
+    }
+
+    private static function consoleWith(string $caller, string $token, string ...$arguments): ConsoleRun
+    {
         $process = new Process([\PHP_BINARY, 'bin/console', '--no-ansi', ...array_values($arguments)], dirname(__DIR__), [
             'APP_CALLER' => $caller,
+            'ICPHP_REMOTE_TOKEN' => $token,
             'REDIS_DSN' => 'redis://' . self::environment('REDIS_HOST', 'redis') . ':6379',
         ], null, 60);
         $process->run();

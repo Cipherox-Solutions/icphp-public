@@ -46,22 +46,17 @@ final readonly class Pipeline
 
             return Call::refused($action, $caller, $refusal);
         }
-        if ($action->inputClass === null) {
-            return $input->isEmpty()
-                ? Call::allowed($action, $caller, null)
-                : Call::refused($action, $caller, Outcome::invalid(new StringListMap()->with('*root*', new StringList('This action takes no input.'))));
-        }
-        $mapper = $input->isText ? $this->textMapper : $this->mapper;
-        try {
-            $dto = $mapper->map($action->inputClass, $input->values ?? []);
-        } catch (MappingError $error) {
-            return Call::refused($action, $caller, Outcome::invalid(self::fieldErrors($error)));
-        }
-        if (!is_object($dto)) {
-            throw new \LogicException(sprintf('Input of %s did not map to an object.', $action->name->id()));
-        }
+        $mapped = $this->map($action, $input);
 
-        return Call::allowed($action, $caller, $dto);
+        return $mapped instanceof StringListMap ? Call::refused($action, $caller, Outcome::invalid($mapped)) : Call::allowed($action, $caller, $mapped);
+    }
+
+    /** The input's field errors without a permission check (empty when valid), for callers that check elsewhere. */
+    public function inputErrors(ActionDefinition $action, Input $input): StringListMap
+    {
+        $mapped = $this->map($action, $input);
+
+        return $mapped instanceof StringListMap ? $mapped : new StringListMap();
     }
 
     public function invoke(Call $call): Outcome
@@ -69,24 +64,74 @@ final readonly class Pipeline
         if ($call->isRefused()) {
             return $call->refusal();
         }
-        $action = $call->action;
-        try {
-            $instance = $this->container->get($action->class);
-        } catch (ContainerExceptionInterface $error) {
-            throw new \LogicException(sprintf('The container cannot build action %s: %s', $action->class, $error->getMessage()), 0, $error);
-        }
-        if (!$instance instanceof $action->class || !is_callable($instance)) {
-            throw new \LogicException(sprintf('The container returned %s for action %s.', get_debug_type($instance), $action->class));
-        }
+        $instance = $this->instance($call->action);
         $effects = new Effects();
         $arguments = [];
         foreach (new \ReflectionMethod($instance, '__invoke')->getParameters() as $parameter) {
             $type = $parameter->getType();
             $arguments[] = $type instanceof \ReflectionNamedType && $type->getName() === Effects::class ? $effects : $call->input;
         }
-        $returned = $instance(...$arguments);
+        $returned = self::call($instance, '__invoke', ...$arguments);
 
         return self::outcome($returned, $effects);
+    }
+
+    /** A dry run: calls the action's plan() with the validated input; the value says what __invoke() would do. */
+    public function plan(Call $call): Outcome
+    {
+        if ($call->isRefused()) {
+            return $call->refusal();
+        }
+        if (!$call->action->plans) {
+            throw new \LogicException(sprintf('Action %s has no plan() method; check ActionDefinition::$plans first.', $call->action->name->id()));
+        }
+        $instance = $this->instance($call->action);
+        $returned = $call->input === null ? self::call($instance, 'plan') : self::call($instance, 'plan', $call->input);
+
+        return self::outcome($returned, new Effects());
+    }
+
+    /** The validated input DTO (null for an action without input), or its field errors. */
+    private function map(ActionDefinition $action, Input $input): ?object
+    {
+        if ($action->inputClass === null) {
+            return $input->isEmpty() ? null : new StringListMap()->with('*root*', new StringList('This action takes no input.'));
+        }
+        $mapper = $input->isText ? $this->textMapper : $this->mapper;
+        try {
+            $dto = $mapper->map($action->inputClass, $input->values ?? []);
+        } catch (MappingError $error) {
+            return self::fieldErrors($error);
+        }
+        if (!is_object($dto)) {
+            throw new \LogicException(sprintf('Input of %s did not map to an object.', $action->name->id()));
+        }
+
+        return $dto;
+    }
+
+    private function instance(ActionDefinition $action): object
+    {
+        try {
+            $instance = $this->container->get($action->class);
+        } catch (ContainerExceptionInterface $error) {
+            throw new \LogicException(sprintf('The container cannot build action %s: %s', $action->class, $error->getMessage()), 0, $error);
+        }
+        if (!$instance instanceof $action->class) {
+            throw new \LogicException(sprintf('The container returned %s for action %s.', get_debug_type($instance), $action->class));
+        }
+
+        return $instance;
+    }
+
+    private static function call(object $instance, string $name, mixed ...$arguments): mixed
+    {
+        $method = [$instance, $name];
+        if (!is_callable($method)) {
+            throw new \LogicException(sprintf('Action %s has no public %s() method.', $instance::class, $name));
+        }
+
+        return $method(...$arguments);
     }
 
     private static function outcome(mixed $returned, Effects $effects): Outcome

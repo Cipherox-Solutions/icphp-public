@@ -4,6 +4,20 @@ All notable changes to Ironclad PHP. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+### Added
+
+- Editor-style feedback for coding agents. `icphp-core check` takes file paths (`check --format=json src/Foo.php`) and runs PHPStan on just those files, and `check --hook` prints only the problems on stderr and exits 2 on any. Generated apps get `./<app> check:file`, a `.claude/settings.json` whose hooks check each edited PHP file and run the full `check` before Claude Code finishes, and a note in `AGENTS.md` recommending the `php-lsp` plugin for basic diagnostics.
+- Generated apps keep PHPStan's cache in `.phpstan.cache/`, so a single-file check stays fast, also in Docker.
+- `icphp/run-file`: run actions from a YAML or JSON file, with variables, per-action defaults and a JSON Schema for editors. `file:run` validates the whole file before any step runs and reports problems by path, such as `steps[1].input.amountCents`. It runs the steps locally as the CLI would, or with `--remote` against another app's REST surface. `--plan` is a dry run. `file:schema` prints the schema.
+- Actions can have an optional `plan()` method that says what they would do, without doing it.
+- `Icphp\Client\RestClient`: a PHP client for an icphp app's REST surface, and `Outcome::fromEnvelope()` to read an envelope back.
+
+### Security
+
+- Locked dependencies updated past known advisories: `cuyz/valinor` 2.8.1, and `symfony/http-foundation`, `symfony/routing`, `symfony/messenger` and `symfony/redis-messenger` 7.4.27.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
@@ -56,7 +70,8 @@ All notable changes to Ironclad PHP. The format follows [Keep a Changelog](https
 - `icphp/client` and `@icphp/client`: the TypeScript client generator and its runtime, with `useAction` for Vue. The npm package ships as a tarball inside `icphp/framework`.
 - `icphp new` and `icphp add`: the installer, with light, standard and full kits, Docker, databases and the Astro + Vue front end.
 
-[Unreleased]: https://github.com/Cipherox-Solutions/icphp-public/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Cipherox-Solutions/icphp-public/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Cipherox-Solutions/icphp-public/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Cipherox-Solutions/icphp-public/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/Cipherox-Solutions/icphp-public/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Cipherox-Solutions/icphp-public/releases/tag/v0.1.0

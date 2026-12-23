@@ -19,7 +19,14 @@ final readonly class ActionDefinition
         public bool $reads,
         public ?string $inputClass,
         public bool $takesEffects,
+        public bool $plans = false,
     ) {
+    }
+
+    /** The REST surface's method: GET for #[Reads], POST otherwise. */
+    public function httpMethod(): string
+    {
+        return $this->reads ? 'GET' : 'POST';
     }
 
     /** Whether the surface class (for example Rest::class) serves this action. */

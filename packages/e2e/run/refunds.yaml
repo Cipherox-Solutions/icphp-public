@@ -1,0 +1,20 @@
+# Editor schema: bin/console file:schema --out=run.schema.json, then add "# yaml-language-server: $schema=../run.schema.json".
+# Run with: bin/console file:run run/refunds.yaml --var payment=2
+version: 1
+vars:
+  payment: 1
+  reason: duplicate charge
+defaults:
+  billing.refund-payment:
+    reason: ${reason}
+steps:
+  - name: Refund part of the payment
+    action: billing.refund-payment
+    input:
+      paymentId: ${payment}
+      amountCents: 500
+  - name: Refund a little more
+    action: billing.refund-payment
+    input:
+      paymentId: ${payment}
+      amountCents: 200

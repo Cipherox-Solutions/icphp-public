@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RepoCli\Command;
+
+use RepoCli\CoreBridge;
+use RepoCli\Project;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/** Static analysis on just the given files, quick enough to run after every edit: prints only problems, exits 2 on any. */
+#[AsCommand(name: 'check:file', description: 'Check only the given PHP files (fast, for agent hooks)')]
+final class CheckFileCommand extends Command
+{
+    public function __construct(private readonly Project $project)
+    {
+        parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->addArgument('files', InputArgument::IS_ARRAY | InputArgument::REQUIRED, 'Files inside the project');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $files = array_values(array_filter((array) $input->getArgument('files'), is_string(...)));
+
+        return (new CoreBridge($this->project))
+            ->tool('check:file', 'check', '--hook', '--phpstan=.cli/vendor/bin/phpstan', ...$files)
+            ->run($output->write(...));
+    }
+}

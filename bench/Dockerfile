@@ -18,7 +18,7 @@ COPY bench/app/use-checkout.php /bench/
 
 # The installer, installed the way a user installs it, from this checkout instead of GitHub.
 WORKDIR /installer
-RUN echo '{"require": {"icphp/framework": "^0.2"}}' > composer.json \
+RUN echo '{"require": {"icphp/framework": "^0.3"}}' > composer.json \
     && php /bench/use-checkout.php /src composer.json \
     && composer install --no-progress \
     && vendor/bin/icphp new /gen/bench --kit=full --no-interaction \

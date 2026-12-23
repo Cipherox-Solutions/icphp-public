@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RepoCli;
 
 use RepoCli\Command\CheckCommand;
+use RepoCli\Command\CheckFileCommand;
 use RepoCli\Command\FixCommand;
 use RepoCli\Command\GenerateCommand;
 use RepoCli\Command\MakeCommandCommand;
@@ -26,6 +27,7 @@ final class Application extends ConsoleApplication
         $project = new Project($root);
         $application = new self('{{name}}', '0.1.0');
         $application->addCommand(new CheckCommand($project));
+        $application->addCommand(new CheckFileCommand($project));
         $application->addCommand(new FixCommand($project));
         $application->addCommand(new GenerateCommand($project));
         $application->addCommand(new WatchCommand($project));

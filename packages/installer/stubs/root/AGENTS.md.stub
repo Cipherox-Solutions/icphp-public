@@ -16,6 +16,12 @@ Read this file first; it is the whole contract.
 - Over MCP: `php bin/mcp --dev` adds the tools `actions_list`, `permissions_list`, `spaces_list` and `check` (the same JSON report) to the action tools.
 {{/if}}
 
+## Feedback while you edit
+
+- `.claude/settings.json` (Claude Code) checks each edited `.php` file with `./{{name}} check:file <file>` right after the edit and feeds the rule id, line and fix back to you; when you try to finish it runs the full `./{{name}} check` and blocks until it passes. Fix what it prints; do not work around the hook.
+- Any other agent: run `./{{name}} check:file src/Path/File.php` after every edit (a few seconds with a warm `.phpstan.cache/`). It prints only problems and exits 2 when there are any.
+- Claude Code: add the official `php-lsp` plugin (Intelephense) for editor-style diagnostics such as undefined symbols and syntax errors. It does not know the icphp rules; the hook does.
+
 ## Rules
 
 - `declare(strict_types=1);` in every file. Classes are `final`; DTOs are `final readonly`.
@@ -105,6 +111,7 @@ Put code in a space, `src/Spaces/<Name>`. `./{{name}} make:dto Invoice --space=B
 
 ```
 ./{{name}} check                       every rule; must pass
+./{{name}} check:file src/Foo.php      one file, problems only; exits 2 on any
 ./{{name}} fix                         formatter and Rector
 ./{{name}} generate                    write every <X>List, <X>Map and <X>Result the code names
 ./{{name}} watch                       generate on save

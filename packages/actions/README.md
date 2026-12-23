@@ -51,6 +51,9 @@ surface (deny by default) and the PHPStan rule `icphp.actionWithoutAccess` repor
 `__invoke` takes at most one input DTO and one `Effect\Effects`, both by class type, and declares a return
 type: a generated `<X>Result` (error enum or error DTO), a DTO, a List or Map, a scalar or `void`.
 
+An action may also have a public `plan()` that takes the same input DTO, has no `Effects`, and returns the same type:
+what the action would do, without doing it. Run files call it for `--plan`.
+
 ### Names
 
 `ActionName` (`space`, `slug`), from `#[Space('billing')]` and class `RefundPayment`:
@@ -84,7 +87,9 @@ type: a generated `<X>Result` (error enum or error DTO), a DTO, a List or Map, a
 - `Input`: `none()`, `fromValues(mixed)` (strict types), `fromJson(string)`, `fromText(StringMap)` (CLI options
   and query strings: `"5"` maps to an `int`).
 - `Pipeline(ContainerInterface)`: `run(ActionDefinition, Input, Caller): Outcome`; or `prepare()` (permission and
-  validation, returns a `Call`) then `invoke(Call)`, which jobs use to refuse bad calls before queuing.
+  validation, returns a `Call`) then `invoke(Call)`, which jobs use to refuse bad calls before queuing. `plan(Call)`
+  calls the action's `plan()`; `inputErrors(ActionDefinition, Input)` validates input without a permission check.
+- `Outcome::fromEnvelope(stdClass)` reads an envelope back (`MalformedEnvelope` when it is not one).
 - `AutowireContainer`: a small PSR-11 container (constructor autowiring, `with(id, object)`), for apps without one.
 - `Surface` interface: `static id(): string`; each surface package ships one (`Icphp\Rest\Rest`, ...).
 

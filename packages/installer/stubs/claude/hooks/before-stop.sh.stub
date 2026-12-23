@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Claude Code Stop hook: runs the full check and blocks finishing (exit 2) while it fails.
+# Claude Code itself ends the turn after a few blocked attempts in a row.
+set -uo pipefail
+
+cat >/dev/null
+root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+if command -v cygpath >/dev/null 2>&1; then
+  root="$(cygpath -u "$root")"
+fi
+
+output="$(cd "$root" && ./{{name}} check 2>&1)"
+if [ $? -ne 0 ]; then
+  printf 'The full check fails. Fix it before you finish:\n%s\n' "$(printf '%s\n' "$output" | tail -n 80)" >&2
+  exit 2
+fi

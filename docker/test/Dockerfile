@@ -60,6 +60,7 @@ CMD ["composer", "test"]
 
 # The installer's seed e2e: generates apps against this checkout and runs them on real databases.
 FROM infrastructure-base AS installer-e2e
+RUN apk add --no-cache bash
 COPY packages/ /app/packages/
 CMD ["sh", "/app/packages/installer/tests/e2e/seeds.sh"]
 

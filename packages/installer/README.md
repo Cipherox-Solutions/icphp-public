@@ -6,7 +6,7 @@ Ironclad PHP is not on Packagist; Composer installs it from GitHub. The installe
 
 ```
 composer global config repositories.icphp vcs https://github.com/Cipherox-Solutions/icphp-public
-composer global require icphp/framework:^0.2
+composer global require icphp/framework:^0.3
 ```
 
 Generated apps require `icphp/framework` from the same repository, and the front end installs `@icphp/client` from the

@@ -8,8 +8,10 @@ use Icphp\Core\Attribute\Throws;
 use Icphp\Core\Check\JsonReport;
 use Icphp\Core\Check\PhpstanFailed;
 use Icphp\Core\Check\PhpstanRunner;
+use Icphp\Core\Check\ProjectFiles;
 use Icphp\Core\Generator\Config;
 use Icphp\Core\Generator\Generator;
+use Icphp\Core\Generator\GenerationReport;
 use Icphp\Core\Generator\GeneratorException;
 use Icphp\Core\StringList;
 use Icphp\Core\Warnings\WarningsPass;
@@ -24,10 +26,15 @@ final readonly class Application
 
         Commands:
           generate                         Write every List, Map and Result the code names; delete orphans.
-          check [--format=text|json] [--configuration=FILE] [--phpstan=BIN]
+          check [--format=text|json] [--hook] [--configuration=FILE] [--phpstan=BIN] [FILE...]
                                            Fail when generated types are missing, stale or orphaned.
                                            --format=json also runs PHPStan and prints every problem as JSON:
                                            rule, source, file, line, message and a fix hint. Exits 1 on any.
+                                           FILE... runs PHPStan on just those files (inside the project) and
+                                           skips the generated-types scan; it needs --format=json or --hook.
+                                           --hook runs PHPStan too, prints only the problems, one line each,
+                                           to stderr, and exits 2 on any (the exit code Claude Code hooks feed
+                                           back to the model). Prints nothing when clean.
           watch [--interval=500]           On save: Rector safe fixes, then generate. Runs until stopped.
           warnings [--configuration=FILE] [--phpstan=BIN]
                                            Advisory PHPStan pass with the warning rules. Exits 0.
@@ -67,21 +74,49 @@ final readonly class Application
     }
 
     #[Throws(GeneratorException::class, PhpstanFailed::class, \InvalidArgumentException::class, \JsonException::class)]
-    private function check(StringList $options): int
+    private function check(StringList $arguments): int
     {
-        $format = $this->option($options, 'format', 'text', 'format', 'configuration', 'phpstan');
+        $hook = false;
+        $options = new StringList();
+        $paths = new StringList();
+        foreach ($arguments as $argument) {
+            if ($argument === '--hook') {
+                $hook = true;
+            } elseif (str_starts_with($argument, '--')) {
+                $options = $options->with($argument);
+            } else {
+                $paths = $paths->with($argument);
+            }
+        }
+        $allowed = ['format', 'configuration', 'phpstan'];
+        $format = $this->option($options, 'format', 'text', ...$allowed);
         if ($format !== 'text' && $format !== 'json') {
             throw new \InvalidArgumentException(sprintf('--format must be "text" or "json", got "%s".', $format));
         }
-        $report = Generator::create(Config::load($this->root))->check();
-        if ($format === 'json') {
-            $phpstan = $this->option($options, 'phpstan', 'vendor/bin/phpstan', 'format', 'configuration', 'phpstan');
-            $configuration = $this->option($options, 'configuration', 'phpstan.neon', 'format', 'configuration', 'phpstan');
-            $json = new JsonReport($report, (new PhpstanRunner($this->root, $configuration, $this->root . '/' . $phpstan))->run());
+        if (!$paths->isEmpty() && $format !== 'json' && !$hook) {
+            throw new \InvalidArgumentException('Checking files needs --format=json or --hook.');
+        }
+        if ($format === 'json' || $hook) {
+            $files = (new ProjectFiles($this->root))->resolve($paths);
+            $phpstan = $this->option($options, 'phpstan', 'vendor/bin/phpstan', ...$allowed);
+            $configuration = $this->option($options, 'configuration', 'phpstan.neon', ...$allowed);
+            $report = $files->isEmpty()
+                ? Generator::create(Config::load($this->root))->check()
+                : new GenerationReport(new StringList(), new StringList(), new StringList());
+            $json = new JsonReport($report, (new PhpstanRunner($this->root, $configuration, $this->root . '/' . $phpstan))->run($files));
+            if ($hook) {
+                $brief = $json->brief();
+                if ($brief !== '') {
+                    $this->errors->line($brief);
+                }
+
+                return $json->isClean() ? 0 : 2;
+            }
             $this->output->line($json->toJson());
 
             return $json->isClean() ? 0 : 1;
         }
+        $report = Generator::create(Config::load($this->root))->check();
         if ($report->isClean()) {
             $this->output->line($report->summary());
 
